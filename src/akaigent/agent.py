@@ -3,6 +3,7 @@ from __future__ import annotations as _annotations
 import asyncio
 import logfire
 import os
+import sys
 from dataclasses import dataclass
 from devtools import debug
 from dotenv import load_dotenv
@@ -98,26 +99,56 @@ async def list_tasks(
             # Don't raise status here, project might just not be in *this* workspace
             if project_response.status_code == 200:
                 projects = project_response.json()["data"]
-                # Iterate through found projects to find exact match
+                # Implement two-pass strategy for project matching
+                found_project_gid = None
+                found_project_name = None
+                potential_matches = []  # Store potential matches for second pass
+
+                # First pass: Exact match
                 for project in projects:
+                    potential_matches.append(project)  # Store for later check
                     if project["name"] == project_name:
-                        project_gid = project["gid"]
-                        workspace_gid_for_project = current_workspace_gid
+                        found_project_gid = project["gid"]
+                        found_project_name = project["name"]
                         print(
-                            f"Found exact match project '{project['name']}' (GID: {project_gid}) "
-                            f"for query '{project_name}' in workspace {workspace_gid_for_project}"
+                            f"Found exact match project '{found_project_name}' (GID: {found_project_gid}) "
+                            f"for query '{project_name}' in workspace {current_workspace_gid}"
                         )
-                        break  # Exit the inner project loop once exact match is found
+                        break  # Exit exact match loop
+
+                # Second pass: Check if actual project name is contained within the query
+                if not found_project_gid:
+                    for project in potential_matches:
+                        # Check if the actual project name is a substring of the LLM's query
+                        # and ensure it's not an empty string match
+                        if project["name"] and project["name"] in project_name:
+                            found_project_gid = project["gid"]
+                            found_project_name = project["name"]
+                            print(
+                                f"Found contained match project '{found_project_name}' (GID: {found_project_gid}) "
+                                f"for query '{project_name}' in workspace {current_workspace_gid}. Using this project."
+                            )
+                            break  # Exit containment match loop
+
+                if found_project_gid:  # If exact or contained match was found
+                    project_gid = found_project_gid
+                    workspace_gid_for_project = current_workspace_gid
+                    break  # Exit the outer workspace loop
 
                 if project_gid:  # If exact match was found in this workspace
                     break  # Exit the outer workspace loop
 
         if not project_gid:
-            return [
-                {
-                    "error": f"Project '{project_name}' not found in any accessible workspace."
-                }
-            ]
+            # Be more specific if the query was tried but no suitable match found
+            if project_name:
+                return [
+                    {
+                        "error": f"Could not find an exact or contained match for project '{project_name}' in any accessible workspace."
+                    }
+                ]
+            else:
+                # Handle case where project_name wasn't specified at all
+                return [{"error": "No project name specified for task listing."}]
         params["project"] = project_gid
     else:
         # If no project specified, list tasks assigned to user across all projects (requires assignee)
@@ -329,16 +360,56 @@ async def create_task(
     project_search_params = {
         "workspace": workspace_gid,
         "name": project_name,
-        "limit": 1,
     }
     project_response = await deps.client.get(
         f"{deps.base_url}/projects", headers=headers, params=project_search_params
     )
-    project_response.raise_for_status()
-    projects = project_response.json()["data"]
-    if not projects:
-        return {"error": f"Project '{project_name}' not found."}
-    project_gid = projects[0]["gid"]
+    # Don't raise status here, project might just not be in *this* workspace
+    project_gid = None  # Initialize project_gid
+    if project_response.status_code == 200:
+        projects = project_response.json()["data"]
+        # Implement two-pass strategy for project matching
+        found_project_gid = None
+        found_project_name = None
+        potential_matches = []  # Store potential matches for second pass
+
+        # First pass: Exact match
+        for project in projects:
+            potential_matches.append(project)  # Store for later check
+            if project["name"] == project_name:
+                found_project_gid = project["gid"]
+                found_project_name = project["name"]
+                print(
+                    f"Found exact match project '{found_project_name}' (GID: {found_project_gid}) "
+                    f"for query '{project_name}' in workspace {workspace_gid}"
+                )
+                break  # Exit exact match loop
+
+        # Second pass: Check if actual project name is contained within the query
+        if not found_project_gid:
+            for project in potential_matches:
+                # Check if the actual project name is a substring of the LLM's query
+                # and ensure it's not an empty string match
+                if project["name"] and project["name"] in project_name:
+                    found_project_gid = project["gid"]
+                    found_project_name = project["name"]
+                    print(
+                        f"Found contained match project '{found_project_name}' (GID: {found_project_gid}) "
+                        f"for query '{project_name}' in workspace {workspace_gid}. Using this project."
+                    )
+                    break  # Exit containment match loop
+
+        project_gid = (
+            found_project_gid  # Assign found GID (will be None if nothing found)
+        )
+
+    if not project_gid:
+        # If after checking the primary workspace, no suitable project was found
+        # Note: This assumes create_task only searches the *first* workspace.
+        # A more robust implementation might search all workspaces like list_tasks does.
+        return {
+            "error": f"Could not find an exact or contained match for project '{project_name}' in workspace {workspace_gid}."
+        }
 
     # Prepare task data
     data: Dict[str, Any] = {
@@ -425,7 +496,16 @@ async def async_main():
         print(
             "Error: ASANA_TOKEN environment variable is not set in .env file or system environment."
         )
-        return
+        return  # Exit if token is missing
+
+    # Check for command-line arguments for the prompt
+    if len(sys.argv) <= 1:
+        print("Usage: akaigent <your prompt here>")
+        print("Example: akaigent List my incomplete tasks in the IT project")
+        return  # Exit if no prompt is provided
+
+    prompt = " ".join(sys.argv[1:])
+    print(f"Running agent with prompt: '{prompt}'")
 
     # Initialize HTTP client
     async with AsyncClient() as client:
@@ -434,12 +514,18 @@ async def async_main():
             asana_token=asana_token,
         )
 
-        # Example usage
-        result = await asana_agent.run(
-            "List incomplete tasks from the 'IT' project", deps=deps
-        )
-        debug(result)
-        print("Response:", result.data)
+        # Run the agent with the prompt from command line
+        result = await asana_agent.run(prompt, deps=deps)
+        debug(result)  # Keep debug output for now
+        # Print the final response data clearly
+        if result and hasattr(result, "data"):
+            print("\nAgent Response:")
+            print(result.data)
+        elif result:
+            print("\nAgent Result (raw):")
+            print(result)
+        else:
+            print("\nAgent did not produce a result.")
 
 
 # Create the synchronous wrapper function for the entry point
