@@ -1,19 +1,24 @@
 from __future__ import annotations as _annotations
 
+import argparse
 import asyncio
+import json
 import logfire
 import os
-import sys
 from dataclasses import dataclass
 from devtools import debug
 from dotenv import load_dotenv
 from httpx import AsyncClient
-from pydantic import Field
+from pathlib import Path
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from typing import Any, Dict, List, Optional
 
 # Configure optional logging if logfire is set up
 logfire.configure(send_to_logfire="if-token-present")
+
+# Define path for conversation history
+HISTORY_FILE = Path.home() / ".akaigent_history.json"
 
 
 @dataclass
@@ -32,13 +37,14 @@ asana_agent = Agent(
     natural language. You can list, look up, explain, modify, refine, comment on, and complete tasks.
 
     Always use the appropriate tools to interact with Asana:
-    - Use list_tasks to retrieve tasks from projects or workspaces
+    - Use list_tasks to retrieve tasks from projects or workspaces. To find specific tasks based on criteria (like keywords), use this tool to list relevant tasks (usually incomplete ones) and then filter the results yourself based on the user's request.
     - Use get_task_details to look up specific task information
     - Use update_task to modify task details
     - Use create_comment to add comments to tasks
     - Use complete_task to mark tasks as complete
     - Use create_task to create new tasks
-    - Use search_tasks to find tasks matching specific criteria
+
+    Do NOT use the search_tasks tool, as it requires a premium account. Rely on list_tasks and filtering instead.
 
     Be concise but informative in your responses. Always confirm actions you've taken.
     """,
@@ -51,17 +57,16 @@ asana_agent = Agent(
 @asana_agent.tool
 async def list_tasks(
     ctx: RunContext[AsanaDeps],
-    project_name: Optional[str] = Field(
-        None, description="The name of the project to filter tasks by."
-    ),
-    completed: bool = Field(
-        False,
-        description="Whether to list completed (True) or incomplete (False) tasks.",
-    ),
+    project_name: Optional[str] = None,
+    completed: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Retrieves a list of tasks from Asana, optionally filtering by project and completion status.
     """
+    # Handle empty string project_name
+    if isinstance(project_name, str) and not project_name.strip():
+        project_name = None  # Treat empty string as None
+
     deps = ctx.deps
     headers = {"Authorization": f"Bearer {deps.asana_token}"}
     params: Dict[str, Any] = {"opt_fields": "name,notes,completed,due_on,assignee.name"}
@@ -214,9 +219,7 @@ async def list_tasks(
 @asana_agent.tool
 async def get_task_details(
     ctx: RunContext[AsanaDeps],
-    task_id: str = Field(
-        ..., description="The ID or GID of the task to retrieve details for."
-    ),
+    task_id: str,
 ) -> Dict[str, Any]:
     """
     Retrieves detailed information about a specific Asana task.
@@ -237,18 +240,11 @@ async def get_task_details(
 @asana_agent.tool
 async def update_task(
     ctx: RunContext[AsanaDeps],
-    task_id: str = Field(..., description="The ID or GID of the task to update."),
-    name: Optional[str] = Field(None, description="New name for the task."),
-    notes: Optional[str] = Field(
-        None, description="New description/notes for the task."
-    ),
-    due_on: Optional[str] = Field(
-        None, description="New due date in YYYY-MM-DD format."
-    ),
-    assignee: Optional[str] = Field(
-        None,
-        description="GID of the user to assign the task to, or 'me' for current user.",
-    ),
+    task_id: str,
+    name: Optional[str] = None,
+    notes: Optional[str] = None,
+    due_on: Optional[str] = None,
+    assignee: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Updates an existing Asana task with new information.
@@ -286,8 +282,8 @@ async def update_task(
 @asana_agent.tool
 async def create_comment(
     ctx: RunContext[AsanaDeps],
-    task_id: str = Field(..., description="The ID or GID of the task to comment on."),
-    text: str = Field(..., description="The comment text to add to the task."),
+    task_id: str,
+    text: str,
 ) -> Dict[str, Any]:
     """
     Adds a comment to an existing Asana task.
@@ -309,9 +305,7 @@ async def create_comment(
 @asana_agent.tool
 async def complete_task(
     ctx: RunContext[AsanaDeps],
-    task_id: str = Field(
-        ..., description="The ID or GID of the task to mark as complete."
-    ),
+    task_id: str,
 ) -> Dict[str, Any]:
     """
     Marks an Asana task as complete.
@@ -331,17 +325,11 @@ async def complete_task(
 @asana_agent.tool
 async def create_task(
     ctx: RunContext[AsanaDeps],
-    name: str = Field(..., description="The name of the new task."),
-    project_name: str = Field(
-        ..., description="The name of the project to add the task to."
-    ),
-    notes: Optional[str] = Field(
-        None, description="Description or notes for the task."
-    ),
-    due_on: Optional[str] = Field(None, description="Due date in YYYY-MM-DD format."),
-    assignee: Optional[str] = Field(
-        None, description="User to assign the task to ('me' for current user)."
-    ),
+    name: str,
+    project_name: str,
+    notes: Optional[str] = None,
+    due_on: Optional[str] = None,
+    assignee: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Creates a new task in Asana within the specified project.
@@ -440,50 +428,6 @@ async def create_task(
     return response.json()["data"]
 
 
-@asana_agent.tool
-async def search_tasks(
-    ctx: RunContext[AsanaDeps],
-    query: str = Field(..., description="Search term to find matching tasks."),
-    workspace: Optional[str] = Field(
-        None,
-        description="Workspace to search in (defaults to user's primary workspace).",
-    ),
-    completed: Optional[bool] = Field(None, description="Filter by completion status."),
-) -> List[Dict[str, Any]]:
-    """
-    Searches for tasks in Asana that match the given query.
-    """
-    deps = ctx.deps
-    headers = {"Authorization": f"Bearer {deps.asana_token}"}
-
-    # Get workspace GID if not provided
-    workspace_gid = workspace
-    if not workspace_gid:
-        workspace_response = await deps.client.get(
-            f"{deps.base_url}/workspaces", headers=headers
-        )
-        workspace_response.raise_for_status()
-        workspace_gid = workspace_response.json()["data"][0]["gid"]
-
-    # Prepare search parameters
-    params = {
-        "text": query,
-        "resource_type": "task",
-        "opt_fields": "name,completed,due_on,assignee.name",
-    }
-
-    # Add completion filter if specified
-    if completed is not None:
-        params["completed"] = "true" if completed else "false"
-
-    # Perform the search
-    response = await deps.client.get(
-        f"{deps.base_url}/workspaces/{workspace_gid}/tasks/search",
-        headers=headers,
-        params=params,
-    )
-    response.raise_for_status()
-    return response.json()["data"]
 
 
 async def async_main():
@@ -498,14 +442,55 @@ async def async_main():
         )
         return  # Exit if token is missing
 
-    # Check for command-line arguments for the prompt
-    if len(sys.argv) <= 1:
-        print("Usage: akaigent <your prompt here>")
-        print("Example: akaigent List my incomplete tasks in the IT project")
-        return  # Exit if no prompt is provided
+    # --- Argument Parsing ---
+    parser = argparse.ArgumentParser(
+        description="Run the Asana AI agent with conversation history."
+    )
+    parser.add_argument(
+        "-n",
+        "--new",
+        action="store_true",
+        help="Start a new conversation, discarding previous history.",
+    )
+    parser.add_argument(
+        "prompt_parts",
+        metavar="PROMPT",
+        type=str,
+        nargs="+",
+        help="The prompt for the agent.",
+    )
+    args = parser.parse_args()
+    prompt = " ".join(args.prompt_parts)
 
-    prompt = " ".join(sys.argv[1:])
-    print(f"Running agent with prompt: '{prompt}'")
+    # --- History Handling ---
+    history: List[ModelMessage] = []
+    if args.new:
+        if HISTORY_FILE.exists():
+            try:
+                HISTORY_FILE.unlink()
+                print(
+                    f"Starting new conversation. Removed history file: {HISTORY_FILE}"
+                )
+            except OSError as e:
+                print(f"Warning: Could not remove history file {HISTORY_FILE}: {e}")
+        else:
+            print("Starting new conversation.")
+    else:
+        if HISTORY_FILE.exists():
+            try:
+                history = ModelMessagesTypeAdapter.validate_json(
+                    HISTORY_FILE.read_text()
+                )
+                print(f"Loaded conversation history from: {HISTORY_FILE}")
+            except (json.JSONDecodeError, FileNotFoundError, TypeError, Exception) as e:
+                print(
+                    f"Warning: Could not load or parse history from {HISTORY_FILE}, starting fresh: {e}"
+                )
+                history = []  # Start fresh if loading/parsing fails
+        else:
+            print("No previous history found. Starting new conversation.")
+
+    print(f"\nRunning agent with prompt: '{prompt}'")
 
     # Initialize HTTP client
     async with AsyncClient() as client:
@@ -514,13 +499,32 @@ async def async_main():
             asana_token=asana_token,
         )
 
-        # Run the agent with the prompt from command line
-        result = await asana_agent.run(prompt, deps=deps)
+        # Run the agent with the prompt and history
+        result = await asana_agent.run(prompt, deps=deps, message_history=history)
+
+        # --- Save History ---
+        if result and result.all_messages():
+            try:
+                HISTORY_FILE.write_text(
+                    ModelMessagesTypeAdapter.dump_json(result.all_messages(), indent=2),
+                    encoding="utf-8",  # Add explicit encoding
+                )
+                # print(f"Saved conversation history to: {HISTORY_FILE}") # Optional: uncomment for verbose output
+            except Exception as e:
+                print(f"Warning: Could not save history to {HISTORY_FILE}: {e}")
+
         debug(result)  # Keep debug output for now
         # Print the final response data clearly
         if result and hasattr(result, "data"):
             print("\nAgent Response:")
-            print(result.data)
+            # Check if data is a list of dicts (like list_tasks) or a single dict
+            if isinstance(result.data, list):
+                for item in result.data:
+                    print(f"- {item}")  # Print list items cleanly
+            elif isinstance(result.data, dict):
+                print(result.data)
+            else:
+                print(result.data)  # Print other types as is
         elif result:
             print("\nAgent Result (raw):")
             print(result)
