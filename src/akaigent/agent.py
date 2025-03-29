@@ -88,7 +88,6 @@ async def list_tasks(
             project_search_params = {
                 "workspace": current_workspace_gid,
                 "name": project_name,
-                "limit": 1,  # Find the first match in this workspace
                 "opt_fields": "gid,name",  # Get GID and Name
             }
             project_response = await deps.client.get(
@@ -99,16 +98,19 @@ async def list_tasks(
             # Don't raise status here, project might just not be in *this* workspace
             if project_response.status_code == 200:
                 projects = project_response.json()["data"]
-                if projects:
-                    project_gid = projects[0]["gid"]
-                    workspace_gid_for_project = current_workspace_gid
-                    project_found_name = projects[0][
-                        "name"
-                    ]  # Get the actual name found
-                    print(
-                        f"Found project '{project_found_name}' (GID: {project_gid}) matching query '{project_name}' in workspace {workspace_gid_for_project}"
-                    )  # Updated Debugging line
-                    break  # Stop searching once found
+                # Iterate through found projects to find exact match
+                for project in projects:
+                    if project["name"] == project_name:
+                        project_gid = project["gid"]
+                        workspace_gid_for_project = current_workspace_gid
+                        print(
+                            f"Found exact match project '{project['name']}' (GID: {project_gid}) "
+                            f"for query '{project_name}' in workspace {workspace_gid_for_project}"
+                        )
+                        break  # Exit the inner project loop once exact match is found
+
+                if project_gid:  # If exact match was found in this workspace
+                    break  # Exit the outer workspace loop
 
         if not project_gid:
             return [
@@ -434,7 +436,7 @@ async def async_main():
 
         # Example usage
         result = await asana_agent.run(
-            "List incomplete tasks from the Marketing project", deps=deps
+            "List incomplete tasks from the 'IT' project", deps=deps
         )
         debug(result)
         print("Response:", result.data)
