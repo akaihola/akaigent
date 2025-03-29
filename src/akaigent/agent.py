@@ -85,30 +85,53 @@ async def list_tasks(
             f"Warning: Assignee filtering currently only supports 'me'. Ignoring assignee '{assignee}'."
         )
 
-    # --- Get Project GID ---
+    # --- Get Project GID (Iterate through workspaces) ---
     project_gid = None
+    workspace_gid_for_project = None  # Store the workspace where the project is found
+    workspace_gid = None  # General workspace_gid needed if no project specified
+
     if project_name:
-        # First, get the workspace GID (assuming the first one returned)
-        workspace_response = await deps.client.get(
+        # Get all workspaces
+        workspaces_response = await deps.client.get(
             f"{deps.base_url}/workspaces", headers=headers
         )
-        workspace_response.raise_for_status()
-        workspace_gid = workspace_response.json()["data"][0]["gid"]
+        workspaces_response.raise_for_status()
+        workspaces = workspaces_response.json()["data"]
 
-        # Search for the project within the workspace
-        project_search_params = {
-            "workspace": workspace_gid,
-            "name": project_name,
-            "limit": 1,
-        }
-        project_response = await deps.client.get(
-            f"{deps.base_url}/projects", headers=headers, params=project_search_params
-        )
-        project_response.raise_for_status()
-        projects = project_response.json()["data"]
-        if not projects:
-            return [{"error": f"Project '{project_name}' not found."}]
-        project_gid = projects[0]["gid"]
+        if not workspaces:
+            return [{"error": "No workspaces found for the user."}]
+
+        # Iterate through workspaces to find the project
+        for ws in workspaces:
+            current_workspace_gid = ws["gid"]
+            project_search_params = {
+                "workspace": current_workspace_gid,
+                "name": project_name,
+                "limit": 1,  # Find the first match in this workspace
+                "opt_fields": "gid",  # Only need the GID
+            }
+            project_response = await deps.client.get(
+                f"{deps.base_url}/projects",
+                headers=headers,
+                params=project_search_params,
+            )
+            # Don't raise status here, project might just not be in *this* workspace
+            if project_response.status_code == 200:
+                projects = project_response.json()["data"]
+                if projects:
+                    project_gid = projects[0]["gid"]
+                    workspace_gid_for_project = current_workspace_gid
+                    print(
+                        f"Found project '{project_name}' (GID: {project_gid}) in workspace {workspace_gid_for_project}"
+                    )  # Debugging line
+                    break  # Stop searching once found
+
+        if not project_gid:
+            return [
+                {
+                    "error": f"Project '{project_name}' not found in any accessible workspace."
+                }
+            ]
         params["project"] = project_gid
     else:
         # If no project specified, list tasks assigned to user across all projects (requires assignee)
@@ -124,17 +147,45 @@ async def list_tasks(
                 f"{deps.base_url}/workspaces", headers=headers
             )
             workspace_response.raise_for_status()
-            workspace_gid = workspace_response.json()["data"][0]["gid"]
+            workspaces = workspace_response.json()["data"]
+            if not workspaces:
+                return [{"error": "No workspaces found for the user."}]
+            workspace_gid = workspaces[0][
+                "gid"
+            ]  # Assume first workspace for general task listing
         params["workspace"] = workspace_gid
 
     # --- List Tasks ---
-    params["completed_since"] = (
+    # Prepare common filters used by both endpoints
+    filter_params: Dict[str, Any] = {
+        "opt_fields": params["opt_fields"]
+    }  # Start with opt_fields
+    if user_gid:
+        filter_params["assignee"] = user_gid
+    filter_params["completed_since"] = (
         "now" if not completed else None
     )  # Asana API uses completed_since=now for incomplete tasks
 
-    tasks_response = await deps.client.get(
-        f"{deps.base_url}/tasks", headers=headers, params=params
-    )
+    if project_gid:
+        # Use the project-specific endpoint when project is known
+        tasks_url = f"{deps.base_url}/projects/{project_gid}/tasks"
+        tasks_response = await deps.client.get(
+            tasks_url, headers=headers, params=filter_params  # Use filtered params
+        )
+    elif user_gid and workspace_gid:
+        # Use the generic tasks endpoint only when filtering by assignee across a workspace
+        # (project_name was not provided, but assignee='me' was)
+        tasks_url = f"{deps.base_url}/tasks"
+        filter_params["workspace"] = (
+            workspace_gid  # Add workspace here for this endpoint
+        )
+        tasks_response = await deps.client.get(
+            tasks_url, headers=headers, params=filter_params
+        )
+    else:
+        # Should have been caught earlier, but as a safeguard:
+        return [{"error": "Cannot list tasks with the provided parameters."}]
+
     tasks_response.raise_for_status()
     return tasks_response.json()["data"]
 
