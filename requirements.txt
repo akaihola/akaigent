@@ -1,6 +1,0 @@
-pydantic-ai
-asyncio
-httpx
-python-dotenv
-logfire
-devtools

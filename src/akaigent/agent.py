@@ -27,7 +27,7 @@ class AsanaDeps:
 # Initialize the Asana task management agent
 asana_agent = Agent(
     "google-gla:gemini-2.5-pro-exp-03-25",
-    system_prompt="""You are an Asana task management assistant that helps users manage their Asana tasks through 
+    system_prompt="""You are an Asana task management assistant that helps users manage their Asana tasks through
     natural language. You can list, look up, explain, modify, refine, comment on, and complete tasks.
 
     Always use the appropriate tools to interact with Asana:
@@ -374,7 +374,7 @@ async def search_tasks(
     return response.json()["data"]
 
 
-async def main():
+async def async_main():
     # Load environment variables from .env file
     load_dotenv()
 
@@ -401,5 +401,6 @@ async def main():
         print("Response:", result.data)
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
+# Create the synchronous wrapper function for the entry point
+def main():
+    asyncio.run(async_main())
