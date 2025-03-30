@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dotenv import load_dotenv
 import asyncio
+import argparse
 import logfire
 import os
 import sys
@@ -42,7 +43,7 @@ async def initialize_dependencies():
     # Initialize RAG system
     rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
     embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
-    openai_api_key = os.getenv("OPENAI_API_KEY")
+    openai_api_key = os.environ["OPENAI_API_KEY"]
 
     rag_system = RagSystem(
         storage_path=rag_storage_path,
@@ -60,39 +61,56 @@ async def initialize_dependencies():
     )
 
 
-# Create the agent
-asana_rag_agent = Agent(
-    "openai:gpt-4o",
-    system_prompt=SYSTEM_PROMPT,
-    deps_type=Deps,
-    retries=2,
-)
-
-# Register all tools
-asana_rag_agent.tool(sync_all_asana_tasks)
-asana_rag_agent.tool(get_tasks_from_rag)
-asana_rag_agent.tool(list_asana_workspaces)
-asana_rag_agent.tool(list_asana_projects)
-asana_rag_agent.tool(get_asana_task)
-asana_rag_agent.tool(update_asana_task)
-asana_rag_agent.tool(create_asana_task)
+# --- Agent Configuration ---
+DEFAULT_MODEL = "google-gla:gemini-2.5-pro-exp-03-25"
 
 
 async def async_main():
     """Run the agent with a sample query."""
     logfire.configure(send_to_logfire="if-token-present")
 
-    # Check if command-line arguments are provided
-    if len(sys.argv) < 2:
-        print("Usage: akaigent <your query about Asana tasks>")
+    # --- Argument Parsing ---
+    parser = argparse.ArgumentParser(description="Asana Task Assistant Agent")
+    parser.add_argument(
+        "--model",
+        type=str,
+        help=f"Language model to use (e.g., 'openai:gpt-4o', 'google-gla:gemini-2.5-pro-exp-03-25'). Defaults to env var LANGUAGE_MODEL or '{DEFAULT_MODEL}'.",
+        default=None,  # Default is None to check env var next
+    )
+    parser.add_argument("query", nargs="+", help="Your query about Asana tasks.")
+    args = parser.parse_args()
+
+    # Determine the model name: CLI > Env Var > Default
+    model_name = args.model or os.getenv("LANGUAGE_MODEL", DEFAULT_MODEL)
+    query = " ".join(args.query)
+
+    if not query:
+        print("Error: Query cannot be empty.")
+        parser.print_help()
         sys.exit(1)
 
-    # Join command-line arguments to form the query
-    query = " ".join(sys.argv[1:])
-    print(f"Processing query: {query}")
+    print(f"Using model: {model_name}")
+    print(f"Processing query: '{query}'")
 
     try:
         deps = await initialize_dependencies()
+
+        # Create the agent with the determined model
+        asana_rag_agent = Agent(
+            model_name,
+            system_prompt=SYSTEM_PROMPT,
+            deps_type=Deps,
+            retries=2,
+        )
+
+        # Register all tools
+        asana_rag_agent.tool(sync_all_asana_tasks)
+        asana_rag_agent.tool(get_tasks_from_rag)
+        asana_rag_agent.tool(list_asana_workspaces)
+        asana_rag_agent.tool(list_asana_projects)
+        asana_rag_agent.tool(get_asana_task)
+        asana_rag_agent.tool(update_asana_task)
+        asana_rag_agent.tool(create_asana_task)
 
         async with deps.client:
             result = await asana_rag_agent.run(query, deps=deps)
