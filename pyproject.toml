@@ -20,10 +20,15 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "pydantic-ai >= 0.0.46",
-    "python-dotenv >= 1.1.0",
-    "httpx >= 0.28.1",
-    "logfire >= 3.11.0",
+    "pydantic>=2.0.0",
+    "pydantic-ai",
+    "asana>=3.0.0",
+    "chromadb>=0.4.0",
+    "openai>=1.0.0",
+    "tenacity>=8.2.0",
+    "httpx>=0.24.0",
+    "logfire>=0.3.0",
+    "tiktoken>=0.5.0",
 ]
 
 [project.urls]

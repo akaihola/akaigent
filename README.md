@@ -1,16 +1,23 @@
 # Akaigent - Asana Task Management Agent
 
-Akaigent is a conversational AI agent designed to help manage Asana tasks using natural language. It leverages the `pydantic-ai` library to understand user requests and interact with the Asana API through defined tools.
+Akaigent is a conversational AI agent designed to help manage Asana tasks using natural language. It leverages the `pydantic-ai` library to understand user requests and interact with the Asana API through defined tools, enhanced by a local Retrieval-Augmented Generation (RAG) system for efficient task searching.
 
 ## Features
 
-*   List tasks (filtered by project, assignee, completion status)
-*   Get detailed information about specific tasks
-*   Update task details (name, notes, due date, assignee)
-*   Add comments to tasks
-*   Mark tasks as complete
-*   Create new tasks within projects
-*   Search for tasks based on keywords
+*   Search for tasks using natural language queries via a local RAG system (`get_tasks_from_rag`).
+*   Get detailed information about specific Asana tasks (`get_asana_task`).
+*   Update task details like name, notes (description), completion status, and due date (`update_asana_task`).
+*   Create new tasks within workspaces and optionally projects (`create_asana_task`).
+*   List available Asana workspaces (`list_asana_workspaces`).
+*   List projects within a specific workspace (`list_asana_projects`).
+*   Synchronize Asana tasks to the local RAG system (`sync_all_asana_tasks`).
+
+## RAG System
+
+A key component of Akaigent is its local Retrieval-Augmented Generation (RAG) system, built using ChromaDB. This system stores an indexed representation of your Asana tasks.
+
+*   **Synchronization:** Tools like `sync_all_asana_tasks` populate the RAG system. Other tools like `create_asana_task`, `update_asana_task`, and `get_asana_task` automatically perform quick syncs (`sync_recent_changes`) and update the RAG with the latest task information.
+*   **Searching:** The `get_tasks_from_rag` tool allows searching this local store using natural language, providing relevant tasks without needing direct Asana API calls for every search, which is especially useful for users without premium Asana features.
 
 ## Setup
 
@@ -18,7 +25,8 @@ Akaigent is a conversational AI agent designed to help manage Asana tasks using 
 
 *   Python 3.10+ (check `pyproject.toml` for the exact requirement)
 *   An Asana account and a Personal Access Token.
-*   A Google AI API Key (for the Gemini LLM).
+*   An OpenAI API Key (for the GPT-4o LLM and embeddings).
+*   Local storage for the ChromaDB-based RAG system (defaults to `./asana_rag_db`).
 
 ### Installation
 
@@ -51,11 +59,13 @@ The agent requires API keys to function. Create a `.env` file in the project roo
 ```dotenv
 # .env
 ASANA_TOKEN="your_asana_personal_access_token_here"
-GOOGLE_API_KEY="your_google_ai_api_key_here"
+OPENAI_API_KEY="your_openai_api_key_here"
 ```
 
 *   **ASANA_TOKEN:** Generate this from your Asana Developer Console settings.
-*   **GOOGLE_API_KEY:** Obtain this from the Google AI Studio or Google Cloud Console.
+*   **OPENAI_API_KEY:** Obtain this from your OpenAI account settings.
+*   **RAG_STORAGE_PATH (Optional):** Path to store the local RAG database (defaults to './asana_rag_db').
+*   **EMBEDDING_MODEL (Optional):** Embedding model to use for RAG (defaults to 'openai:text-embedding-ada-002'). Requires matching API key if using OpenAI.
 
 ## Running the Agent
 
@@ -73,7 +83,7 @@ akaigent
 python -m src.akaigent.agent
 ```
 
-The agent will process the hardcoded request ("List my incomplete tasks from the Marketing project") and print the debug information and the final response to the console.
+The agent will prompt you to enter a query about your Asana tasks and then process it, printing the final response to the console.
 
 ## Development
 
