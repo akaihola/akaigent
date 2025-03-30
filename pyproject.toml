@@ -29,6 +29,7 @@ dependencies = [
     "httpx>=0.24.0",
     "logfire>=0.3.0",
     "tiktoken>=0.5.0",
+    "python-dotenv",
 ]
 
 [project.urls]

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from dotenv import load_dotenv
 import asyncio
 import logfire
 import os
+import sys
 from httpx import AsyncClient
 from pydantic_ai import Agent
 
@@ -19,6 +21,9 @@ from akaigent.agent_tools.asana.functions import (
 )
 from akaigent.agent_tools.asana.rag import RagSystem
 from akaigent.agent_tools.asana.client import AsanaClient
+
+
+load_dotenv()
 
 
 async def initialize_dependencies():
@@ -77,12 +82,19 @@ async def async_main():
     """Run the agent with a sample query."""
     logfire.configure(send_to_logfire="if-token-present")
 
+    # Check if command-line arguments are provided
+    if len(sys.argv) < 2:
+        print("Usage: akaigent <your query about Asana tasks>")
+        sys.exit(1)
+
+    # Join command-line arguments to form the query
+    query = " ".join(sys.argv[1:])
+    print(f"Processing query: {query}")
+
     try:
         deps = await initialize_dependencies()
 
         async with deps.client:
-            # Example usage
-            query = input("Enter your query about Asana tasks: ")
             result = await asana_rag_agent.run(query, deps=deps)
             print("\nAgent response:")
             print(result.data)
