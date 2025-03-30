@@ -1,32 +1,24 @@
 from __future__ import annotations
 
 import asyncio
-import os
-from dataclasses import dataclass
-
 import logfire
+import os
 from httpx import AsyncClient
 from pydantic_ai import Agent
 
+from akaigent.agent_dependencies import Deps
 from akaigent.agent_prompts import SYSTEM_PROMPT
-from akaigent.agent_tools.asana import (
-    AsanaClient,
-    RagSystem,
-    get_asana_task,
-    get_tasks_from_rag,
-    list_asana_projects,
-    list_asana_workspaces,
+from akaigent.agent_tools.asana.functions import (
     sync_all_asana_tasks,
+    get_tasks_from_rag,
+    list_asana_workspaces,
+    list_asana_projects,
+    get_asana_task,
     update_asana_task,
     create_asana_task,
 )
-
-
-@dataclass
-class Deps:
-    client: AsyncClient
-    asana_client: AsanaClient
-    rag_system: RagSystem
+from akaigent.agent_tools.asana.rag import RagSystem
+from akaigent.agent_tools.asana.client import AsanaClient
 
 
 async def initialize_dependencies():

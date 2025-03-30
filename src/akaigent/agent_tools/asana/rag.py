@@ -1,0 +1,188 @@
+from __future__ import annotations
+
+import chromadb
+import os
+from chromadb import Settings
+from logfire import span, log
+from openai import AsyncOpenAI
+from typing import Optional, List, Dict, Any
+
+
+class RagSystem:
+    """Local RAG system for Asana tasks."""
+
+    def __init__(
+        self,
+        storage_path: str = "./asana_rag_db",
+        embedding_model: str = "openai:text-embedding-ada-002",
+        openai_api_key: Optional[str] = None,
+    ):
+        """Initialize the RAG system.
+
+        Args:
+            storage_path: Path to store the ChromaDB database
+            embedding_model: Model to use for embeddings
+            openai_api_key: OpenAI API key for embeddings (if using OpenAI)
+        """
+        self.storage_path = storage_path
+        self.embedding_model = embedding_model
+        self.openai_api_key = openai_api_key or os.getenv("OPENAI_API_KEY")
+        self.client = None
+        self.collection = None
+
+        if self.embedding_model.startswith("openai:") and not self.openai_api_key:
+            raise ValueError("OpenAI API key is required for OpenAI embedding models")
+
+    async def initialize(self) -> None:
+        """Initialize the RAG system."""
+        with span("Initializing RAG system"):
+            # Create directories if they don't exist
+            os.makedirs(self.storage_path, exist_ok=True)
+
+            # Initialize ChromaDB
+            self.client = chromadb.PersistentClient(
+                path=self.storage_path, settings=Settings(anonymized_telemetry=False)
+            )
+
+            # Get or create collection
+            try:
+                self.collection = self.client.get_collection(name="asana_tasks")
+                log(
+                    "info",
+                    "Loaded existing RAG collection",
+                    {"count": self.collection.count()},
+                )
+            except Exception:
+                self.collection = self.client.create_collection(
+                    name="asana_tasks", metadata={"hnsw:space": "cosine"}
+                )
+                log("info", "Created new RAG collection")
+
+    async def get_embedding(self, text: str) -> List[float]:
+        """Get embedding for text using the configured model."""
+        with span("Generating embedding"):
+            if self.embedding_model.startswith("openai:"):
+                model_name = self.embedding_model.split(":", 1)[1]
+                openai_client = AsyncOpenAI(api_key=self.openai_api_key)
+                response = await openai_client.embeddings.create(
+                    input=text, model=model_name
+                )
+                return response.data[0].embedding
+            else:
+                raise ValueError(f"Unsupported embedding model: {self.embedding_model}")
+
+    async def add_task(self, task: Dict[str, Any]) -> None:
+        """Add or update a task in the RAG system."""
+        task_id = task["gid"]
+
+        # Prepare text content for embedding
+        text_content = f"Task: {task['name']}\n\nDescription: {task.get('notes', '')}"
+
+        # Get metadata to store
+        metadata = {
+            "task_id": task_id,
+            "task_name": task["name"],
+            "completed": task.get("completed", False),
+            "due_on": task.get("due_on", ""),
+            "workspace_id": (
+                task.get("workspace", {}).get("gid", "")
+                if task.get("workspace")
+                else ""
+            ),
+            "workspace_name": (
+                task.get("workspace", {}).get("name", "")
+                if task.get("workspace")
+                else ""
+            ),
+            "created_at": task.get("created_at", ""),
+            "modified_at": task.get("modified_at", ""),
+        }
+
+        # Add project information if available
+        if task.get("projects"):
+            project_ids = [p.get("gid") for p in task["projects"] if p.get("gid")]
+            project_names = [p.get("name") for p in task["projects"] if p.get("name")]
+            metadata["project_ids"] = ",".join(project_ids)
+            metadata["project_names"] = ",".join(project_names)
+
+        # Generate embedding
+        embedding = await self.get_embedding(text_content)
+
+        # Add to collection
+        with span("Adding task to RAG"):
+            # Check if the task already exists
+            try:
+                # Remove existing task if it exists
+                self.collection.delete(ids=[task_id])
+            except Exception:
+                pass
+
+            # Add the task
+            self.collection.add(
+                ids=[task_id],
+                embeddings=[embedding],
+                metadatas=[metadata],
+                documents=[text_content],
+            )
+
+    async def delete_task(self, task_id: str) -> None:
+        """Delete a task from the RAG system."""
+        with span("Deleting task from RAG", task_id=task_id):
+            try:
+                self.collection.delete(ids=[task_id])
+            except Exception as e:
+                log("error", "Error deleting task from RAG", {"error": str(e)})
+
+    async def search(
+        self, query: str, filters: Optional[Dict[str, Any]] = None, limit: int = 10
+    ) -> List[Dict[str, Any]]:
+        """Search for tasks matching the query and filters."""
+        with span("Searching RAG", query=query, filters=filters, limit=limit):
+            # Convert filters to ChromaDB format if provided
+            chroma_filter = None
+            if filters:
+                chroma_filter = {}
+                for key, value in filters.items():
+                    if key == "completed" and isinstance(value, bool):
+                        chroma_filter[key] = {"$eq": value}
+                    elif key in ["workspace_id", "project_ids"]:
+                        if isinstance(value, str):
+                            # For project_ids, check if the value is contained in the
+                            # comma-separated string
+                            if key == "project_ids":
+                                chroma_filter[key] = {"$contains": value}
+                            else:
+                                chroma_filter[key] = {"$eq": value}
+
+            # Generate query embedding
+            query_embedding = await self.get_embedding(query)
+
+            # Search collection
+            results = self.collection.query(
+                query_embeddings=[query_embedding], n_results=limit, where=chroma_filter
+            )
+
+            # Format results
+            formatted_results = []
+            if results["ids"] and len(results["ids"][0]) > 0:
+                for i, task_id in enumerate(results["ids"][0]):
+                    metadata = results["metadatas"][0][i]
+                    document = results["documents"][0][i]
+                    distance = (
+                        results.get("distances", [[]])[0][i]
+                        if "distances" in results
+                        else None
+                    )
+
+                    formatted_results.append(
+                        {
+                            "task_id": task_id,
+                            "metadata": metadata,
+                            "content": document,
+                            "relevance": (
+                                1.0 - distance if distance is not None else None
+                            ),
+                        }
+                    )
+
+            return formatted_results
