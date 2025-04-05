@@ -77,6 +77,12 @@ Once installed and configured, you can run the agent. The `agent.py` currently i
 akaigent
 ```
 
+In addition to the above commands, you can now use the `rag-info` subcommand to display information about the RAG system:
+
+```bash
+akaigent rag-info
+```
+
 **Using Python's module execution:**
 
 ```bash

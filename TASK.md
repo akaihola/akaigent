@@ -10,6 +10,8 @@ This file tracks all tasks, both completed and pending, for the Akaigent project
 - [ ] Add support for task comments
 - [ ] Implement batch processing for large workspaces
 - [ ] Add support for custom fields in Asana tasks
+- [x] Add a subcommand for inspecting the content of the RAG system
+- [x] Bug: Now the `rag_info` functionality is run when `akaigent` is invoked. The `akaigent rag-info` command is not recognized. Also I want a `prompt` subcommand which runs `handle_query()`, and if the first positional argument is not recoginzed as a subcommand, assume `prompt` and pass all positional arguments as the prompt.
 - [ ] Create a web interface for the agent
 - [ ] Add support for task attachments
 - [ ] Implement hybrid search (keyword + semantic)

@@ -31,6 +31,7 @@ dependencies = [
     "google-generativeai>=0.7.0",
     "tiktoken>=0.5.0",
     "python-dotenv",
+    "typer[all]",
 ]
 
 [project.urls]
@@ -38,7 +39,7 @@ Homepage = "https://github.com/yourusername/akaigent"
 Repository = "https://github.com/yourusername/akaigent"
 
 [project.scripts]
-akaigent = "akaigent.agent:main"
+akaigent = "akaigent.cli:entrypoint"
 
 [project.optional-dependencies]
 dev = [

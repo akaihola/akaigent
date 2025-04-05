@@ -14,6 +14,7 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 
 from akaigent.agent_dependencies import Deps
 from akaigent.agent_prompts import SYSTEM_PROMPT
+from akaigent import cli
 from akaigent.agent_tools.asana.functions import (
     sync_all_asana_tasks,
     get_tasks_from_rag,
@@ -190,8 +191,12 @@ async def async_main():
 
 
 # Create the synchronous wrapper function for the entry point
-def main():
+def handle_query():
     asyncio.run(async_main())
+
+
+def main():
+    handle_query()
 
 
 if __name__ == "__main__":
