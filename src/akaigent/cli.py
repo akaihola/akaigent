@@ -1,9 +1,12 @@
-import typer
-import os
 import asyncio
+import os
+import sys
+import typer
 from typing import Any, Dict
 
+import logfire
 from dotenv import load_dotenv
+from logfire import ConsoleOptions
 
 from akaigent.agent_dependencies import Deps
 from akaigent.agent_tools.asana.rag import RagSystem
@@ -11,6 +14,26 @@ from akaigent.agent_tools.asana.rag import RagSystem
 load_dotenv()
 
 app = typer.Typer()
+
+logfire.configure(
+    send_to_logfire="if-token-present", console=ConsoleOptions(min_log_level="info")
+)
+
+
+class FilteredStderr:
+    def __init__(self, original_stderr):
+        self.original_stderr = original_stderr
+
+    def write(self, data):
+        if "Delete of nonexisting embedding ID" in data:
+            return  # suppress this line
+        self.original_stderr.write(data)
+
+    def flush(self):
+        self.original_stderr.flush()
+
+
+sys.stderr = FilteredStderr(sys.stderr)
 
 
 async def initialize_dependencies() -> Deps:
@@ -52,17 +75,20 @@ def rag_info():
     num_tasks = rag_system.collection.count()
     print(f"Number of tasks in RAG system: {num_tasks}")
 
-    results = rag_system.collection.get(include=["metadatas"])
+    results = rag_system.collection.get(include=["metadatas", "embeddings"])
 
     if results and results["metadatas"]:
-        for metadata in results["metadatas"]:
+        embeddings = results.get("embeddings", [])
+        for idx, metadata in enumerate(results["metadatas"]):
             if metadata:
-                title = metadata.get("name", "No title")
+                title = metadata.get("task_name", "No title")
                 truncated_title = title[:80]
-                embedding = metadata.get("embedding")
+                embedding = None
+                if embeddings is not None and len(embeddings) > idx:
+                    embedding = embeddings[idx]
                 embedding_stats = (
-                    f"Embedding stats: {len(embedding)=}"
-                    if embedding
+                    f"Embedding length: {len(embedding)}"
+                    if embedding is not None and len(embedding) > 0
                     else "No embedding"
                 )
                 print(f"- {truncated_title} ({embedding_stats})")
@@ -148,26 +174,9 @@ def reindex_asana():
                     except Exception as e:
                         print(f"      Error indexing task {task.get('gid')}: {e}")
 
-            # Fetch and index unassigned tasks
-            print(f"  Fetching incomplete unassigned tasks...")
-            try:
-                unassigned_tasks = await asana_client.get_tasks(
-                    workspace_gid=ws_id,
-                    assignee="none",
-                    completed_since="now",
-                )
-            except Exception as e:
-                print(f"    Error fetching unassigned tasks: {e}")
-                unassigned_tasks = []
-
-            print(f"    Found {len(unassigned_tasks)} unassigned tasks.")
-            total_tasks += len(unassigned_tasks)
-
-            for task in unassigned_tasks:
-                try:
-                    await rag_system.add_task(task)
-                except Exception as e:
-                    print(f"      Error indexing task {task.get('gid')}: {e}")
+            # Fetching unassigned tasks requires Asana Premium (search API).
+            # Skipping unassigned task indexing for now.
+            # See: https://forum.asana.com/t/update-on-our-planned-api-changes-to-user-task-lists-a-k-a-my-tasks/103828
 
         print(f"Reindexing complete. Total tasks indexed: {total_tasks}")
 

@@ -93,7 +93,7 @@ This will:
 - Delete all existing task embeddings in the RAG.
 - For each workspace:
   - Fetch all incomplete tasks assigned to each user
-  - Fetch all incomplete unassigned tasks
+  - **Note:** Fetching unassigned tasks requires Asana Premium (search API) and is currently **skipped** for free accounts.
 - Index all these tasks into the RAG for fast semantic search.
 
 This approach complies with recent Asana API changes that require specifying an assignee or project when listing tasks, ensuring complete coverage of assigned and unassigned tasks.

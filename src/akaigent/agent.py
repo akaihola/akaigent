@@ -75,7 +75,7 @@ async def async_main(
     query: str, new_prompt: bool = False, model_name: str | None = None
 ):
     """Run the agent with the given query and options."""
-    logfire.configure(send_to_logfire="if-token-present")
+    # logfire.configure moved to cli.py to enable debug logs during CLI commands
 
     if not query:
         print("Error: Query cannot be empty.")

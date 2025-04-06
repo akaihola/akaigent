@@ -109,6 +109,9 @@ class RagSystem:
             "modified_at": task.get("modified_at", ""),
         }
 
+        # Sanitize metadata: replace None with empty string
+        metadata = {k: ("" if v is None else v) for k, v in metadata.items()}
+
         # Add project information if available
         if task.get("projects"):
             project_ids = [p.get("gid") for p in task["projects"] if p.get("gid")]
@@ -123,10 +126,20 @@ class RagSystem:
         with span("Adding task to RAG"):
             # Check if the task already exists
             try:
-                # Remove existing task if it exists
                 self.collection.delete(ids=[task_id])
-            except Exception:
-                pass
+            except Exception as e:
+                log(
+                    "warning",
+                    "Delete before add failed",
+                    {"task_id": task_id, "error": str(e)},
+                )
+
+            # Log metadata before adding
+            log(
+                "debug",
+                "Adding task metadata",
+                {"task_id": task_id, "metadata": metadata},
+            )
 
             # Add the task
             self.collection.add(
