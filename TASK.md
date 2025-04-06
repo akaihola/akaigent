@@ -1,12 +1,12 @@
 # Akaigent Project Tasks
 
-This file tracks all tasks, both completed and pending, for the Akaigent project.
+This file tracks all tasks, both comoapleted and pending, for the Akaigent project.
 
 ## Active Tasks
 
 - [x] Create PLANNING.md (2025-04-04)
 - [x] Create TASK.md (2025-04-04)
-- [ ] Implement unit tests for all components
+- [-] Implement unit tests for all components (pytest added as a dev dependency, tests for RAG system and agent.py added)
 - [ ] Add support for task comments
 - [ ] Implement batch processing for large workspaces
 - [ ] Add support for custom fields in Asana tasks
