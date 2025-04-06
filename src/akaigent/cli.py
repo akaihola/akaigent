@@ -73,6 +73,68 @@ def rag_info():
 
 
 @app.command()
+def reindex_asana():
+    """
+    Empty the RAG, fetch all incomplete Asana tasks, and index them.
+    """
+    import os
+    import asyncio
+    from akaigent.agent_tools.asana.client import AsanaClient
+
+    async def reindex_asana_main():
+        # Load environment variables
+        asana_token = os.getenv("ASANA_TOKEN")
+        if not asana_token:
+            raise ValueError("ASANA_TOKEN environment variable is required")
+
+        openai_api_key = os.getenv("OPENAI_API_KEY")
+        if not openai_api_key:
+            raise ValueError("OPENAI_API_KEY environment variable is required")
+
+        rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
+        embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
+
+        # Initialize clients
+        asana_client = AsanaClient(asana_token)
+        rag_system = RagSystem(
+            storage_path=rag_storage_path,
+            embedding_model=embedding_model,
+            openai_api_key=openai_api_key,
+        )
+        await rag_system.initialize()
+
+        # Clear RAG
+        print("Clearing RAG database...")
+        await rag_system.clear()
+        print("RAG cleared.")
+
+        # Fetch all workspaces
+        workspaces = await asana_client.get_workspaces()
+        print(f"Found {len(workspaces)} workspaces.")
+
+        total_tasks = 0
+        for ws in workspaces:
+            ws_id = ws.get("gid")
+            ws_name = ws.get("name", "")
+            print(f"Fetching incomplete tasks for workspace '{ws_name}' ({ws_id})...")
+            tasks = await asana_client.get_tasks(
+                workspace_gid=ws_id, completed_since="now"
+            )
+            print(f"  Found {len(tasks)} incomplete tasks.")
+            total_tasks += len(tasks)
+
+            for task in tasks:
+                try:
+                    await rag_system.add_task(task)
+                except Exception as e:
+                    print(f"    Error indexing task {task.get('gid')}: {e}")
+
+        print(f"Reindexing complete. Total tasks indexed: {total_tasks}")
+
+    asyncio.run(reindex_asana_main())
+
+
+@app.command()
 def prompt(
     query: list[str] = typer.Argument(..., help="Your prompt words"),
     new: bool = typer.Option(

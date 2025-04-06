@@ -111,8 +111,6 @@ Optional environment variables:
 1. **Additional Asana Features**
    - Support for task comments
    - Task attachments
-   - Custom fields
-   - Team management
 
 2. **Enhanced RAG Capabilities**
    - Support for more embedding models
@@ -121,11 +119,9 @@ Optional environment variables:
 
 3. **User Experience**
    - Web interface
-   - Email notifications
    - Signal/Telegram/WhatsApp integration
 
 4. **Performance Optimizations**
-   - Batch processing for large workspaces
    - Caching frequently accessed data
    - Incremental updates to RAG system
 

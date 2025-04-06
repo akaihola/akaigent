@@ -58,6 +58,17 @@ class RagSystem:
                 )
                 log("info", "Created new RAG collection")
 
+    async def clear(self) -> None:
+        """Delete and recreate the RAG collection."""
+        with span("Clearing RAG collection"):
+            try:
+                self.client.delete_collection("asana_tasks")
+            except Exception:
+                pass
+            self.collection = self.client.create_collection(
+                name="asana_tasks", metadata={"hnsw:space": "cosine"}
+            )
+
     async def get_embedding(self, text: str) -> List[float]:
         """Get embedding for text using the configured model."""
         with span("Generating embedding"):
