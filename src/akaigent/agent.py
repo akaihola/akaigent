@@ -71,30 +71,23 @@ async def initialize_dependencies():
 DEFAULT_MODEL = "google-gla:gemini-2.5-pro-exp-03-25"
 
 
-async def async_main():
-    """Run the agent with a sample query."""
+async def async_main(
+    query: str, new_prompt: bool = False, model_name: str | None = None
+):
+    """Run the agent with the given query and options."""
     logfire.configure(send_to_logfire="if-token-present")
 
-    # --- Argument Parsing ---
-    parser = argparse.ArgumentParser(description="Asana Task Assistant Agent")
-    parser.add_argument(
-        "--model",
-        type=str,
-        help=f"Language model to use (e.g., 'openai:gpt-4o', 'google-gla:gemini-2.5-pro-exp-03-25'). Defaults to env var LANGUAGE_MODEL or '{DEFAULT_MODEL}'.",
-        default=None,  # Default is None to check env var next
-    )
-    parser.add_argument(
-        "-n",
-        "--new",
-        action="store_true",
-        help="Start a new conversation, ignoring previous history.",
-    )
-    parser.add_argument("query", nargs="+", help="Your query about Asana tasks.")
-    args = parser.parse_args()
+    if not query:
+        print("Error: Query cannot be empty.")
+        sys.exit(1)
+
+    if model_name is None:
+        model_name = os.getenv("LANGUAGE_MODEL", DEFAULT_MODEL)
+
+    print(f"Using model: {model_name}")
+    print(f"Processing query: '{query}'")
 
     # Determine the model name: CLI > Env Var > Default
-    model_name = args.model or os.getenv("LANGUAGE_MODEL", DEFAULT_MODEL)
-    query = " ".join(args.query)
 
     if not query:
         print("Error: Query cannot be empty.")
@@ -110,7 +103,7 @@ async def async_main():
         # --- History Management ---
         history = []
         messages_for_run = None  # Initialize as None
-        if not args.new:
+        if not new_prompt:
             try:
                 with open(HISTORY_FILE, "r") as f:
                     history_data = json.load(f)
@@ -191,8 +184,8 @@ async def async_main():
 
 
 # Create the synchronous wrapper function for the entry point
-def handle_query():
-    asyncio.run(async_main())
+def handle_query(query: str, new_prompt: bool = False, model_name: str | None = None):
+    asyncio.run(async_main(query, new_prompt, model_name))
 
 
 def main():

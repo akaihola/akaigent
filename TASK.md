@@ -16,6 +16,14 @@ This file tracks all tasks, both comoapleted and pending, for the Akaigent proje
 - [ ] Add support for task attachments
 - [ ] Implement hybrid search (keyword + semantic)
 - [ ] Add support for more embedding models
+- [x] Refactor CLI to support `-n` for new prompt without history (2025-04-06)
+  - [x] Refactor CLI `prompt` command to accept `--new` / `-n` and `--model` options
+  - [x] Update `handle_query()` to accept `query`, `new_prompt`, and `model_name` arguments
+  - [x] Refactor `async_main()` to accept these parameters, remove argparse
+  - [x] Replace internal references to use passed parameters
+  - [x] Test `akaigent prompt -n "hello"` starts fresh prompt
+  - [x] Test `akaigent prompt "hello"` includes history
+  - [x] Test `akaigent prompt --model openai:gpt-4o "hello"` uses specified model
 
 ## Completed Tasks
 

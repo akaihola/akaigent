@@ -13,7 +13,7 @@ uv run pytest -xvs || errors=$?
 
 # Run application tests
 echo "Running application tests..."
-uv run akaigent List incomplete tasks related to KeePassXC || errors=$?
-#uv run akaigent Show the description of the Chromium one || errors=$?
+uv run akaigent prompt -n List incomplete tasks related to KeePassXC || errors=$?
+uv run akaigent prompt Show the description of the Chromium one || errors=$?
 
 exit $errors

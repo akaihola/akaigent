@@ -73,14 +73,20 @@ def rag_info():
 
 
 @app.command()
-def prompt(query: str):
+def prompt(
+    query: list[str] = typer.Argument(..., help="Your prompt words"),
+    new: bool = typer.Option(
+        False, "--new", "-n", help="Start a new prompt without history"
+    ),
+    model: str = typer.Option(None, "--model", help="Language model to use"),
+):
     """
     Run the agent with the given query.
     """
     from akaigent.agent import handle_query
 
-    os.environ["QUERY"] = query  # Set the query as an environment variable
-    handle_query()
+    prompt_text = " ".join(query)
+    handle_query(prompt_text, new_prompt=new, model_name=model)
 
 
 @app.callback()
