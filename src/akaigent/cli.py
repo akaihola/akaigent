@@ -61,14 +61,15 @@ def rag_info():
                 truncated_title = title[:80]
                 embedding = metadata.get("embedding")
                 embedding_stats = (
-                    f"Embedding stats: {len(embedding)=}" if embedding else "No embedding"
+                    f"Embedding stats: {len(embedding)=}"
+                    if embedding
+                    else "No embedding"
                 )
                 print(f"- {truncated_title} ({embedding_stats})")
             else:
                 print("- No metadata")
     else:
         print("No tasks found in RAG system.")
-
 
 
 @app.command()
@@ -93,10 +94,11 @@ def main(query: str = typer.Option(None)):
         from akaigent.agent import handle_query
 
         handle_query()
-    
+
 
 def entrypoint():
     app()
+
 
 if __name__ == "__main__":
     entrypoint()
