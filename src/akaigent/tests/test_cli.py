@@ -20,6 +20,9 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
+    from unittest.mock import AsyncMock
+
+    mock_asana.get_users = AsyncMock(return_value=[])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
@@ -66,6 +69,9 @@ def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
+    from unittest.mock import AsyncMock
+
+    mock_asana.get_users = AsyncMock(return_value=[])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
@@ -94,6 +100,9 @@ def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
+    from unittest.mock import AsyncMock
+
+    mock_asana.get_users = AsyncMock(return_value=[])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana

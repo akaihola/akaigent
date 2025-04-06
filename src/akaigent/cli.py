@@ -116,18 +116,58 @@ def reindex_asana():
         for ws in workspaces:
             ws_id = ws.get("gid")
             ws_name = ws.get("name", "")
-            print(f"Fetching incomplete tasks for workspace '{ws_name}' ({ws_id})...")
-            tasks = await asana_client.get_tasks(
-                workspace_gid=ws_id, completed_since="now"
-            )
-            print(f"  Found {len(tasks)} incomplete tasks.")
-            total_tasks += len(tasks)
+            print(f"Processing workspace '{ws_name}' ({ws_id})...")
 
-            for task in tasks:
+            # List users in workspace
+            users = await asana_client.get_users(ws_id)
+            print(f"  Found {len(users)} users.")
+
+            # Fetch and index tasks assigned to each user
+            for user in users:
+                user_gid = user.get("gid")
+                user_name = user.get("name", "")
+                print(
+                    f"  Fetching incomplete tasks for user '{user_name}' ({user_gid})..."
+                )
+                try:
+                    user_tasks = await asana_client.get_tasks(
+                        workspace_gid=ws_id,
+                        assignee=user_gid,
+                        completed_since="now",
+                    )
+                except Exception as e:
+                    print(f"    Error fetching tasks for user {user_name}: {e}")
+                    continue
+
+                print(f"    Found {len(user_tasks)} tasks.")
+                total_tasks += len(user_tasks)
+
+                for task in user_tasks:
+                    try:
+                        await rag_system.add_task(task)
+                    except Exception as e:
+                        print(f"      Error indexing task {task.get('gid')}: {e}")
+
+            # Fetch and index unassigned tasks
+            print(f"  Fetching incomplete unassigned tasks...")
+            try:
+                unassigned_tasks = await asana_client.get_tasks(
+                    workspace_gid=ws_id,
+                    assignee="none",
+                    completed_since="now",
+                )
+            except Exception as e:
+                print(f"    Error fetching unassigned tasks: {e}")
+                unassigned_tasks = []
+
+            print(f"    Found {len(unassigned_tasks)} unassigned tasks.")
+            total_tasks += len(unassigned_tasks)
+
+            for task in unassigned_tasks:
                 try:
                     await rag_system.add_task(task)
                 except Exception as e:
-                    print(f"    Error indexing task {task.get('gid')}: {e}")
+                    print(f"      Error indexing task {task.get('gid')}: {e}")
 
         print(f"Reindexing complete. Total tasks indexed: {total_tasks}")
 

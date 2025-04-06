@@ -66,6 +66,26 @@ class AsanaClient:
     @retry(
         stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
     )
+    async def get_users(self, workspace_gid: str) -> List[Dict[str, Any]]:
+        """Get all users (assignees) in a workspace.
+
+        :param workspace_gid: Workspace GID
+        :return: List of user dicts with 'gid', 'name', 'email'
+        """
+        with span("Getting Asana users", workspace_gid=workspace_gid):
+            loop = asyncio.get_event_loop()
+            users_api_instance = asana.UsersApi(self.client)
+            opts = {
+                "workspace": workspace_gid,
+                "limit": 100,
+                "opt_fields": "gid,name,email",
+            }
+            users = await loop.run_in_executor(None, users_api_instance.get_users, opts)
+            return list(users)
+
+    @retry(
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+    )
     async def get_sections(self, project_gid: str) -> List[Dict[str, Any]]:
         """Get all sections in a project."""
         with span("Getting Asana project sections", project_gid=project_gid):
@@ -90,8 +110,18 @@ class AsanaClient:
         section_gid: Optional[str] = None,
         completed_since: Optional[str] = None,
         modified_since: Optional[str] = None,
+        assignee: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """Get tasks from Asana based on provided filters."""
+        """Get tasks from Asana based on provided filters.
+
+        :param workspace_gid: Workspace GID to filter tasks
+        :param project_gid: Project GID to filter tasks
+        :param section_gid: Section GID to filter tasks
+        :param completed_since: Only return tasks not completed since this time
+        :param modified_since: Only return tasks modified since this time
+        :param assignee: User GID to filter assigned tasks, or "none" for unassigned
+        :return: List of task dicts
+        """
         opts = {
             "limit": 50,
             "opt_fields": "gid,name,notes,completed,due_on,assignee,workspace,created_at,modified_at,projects",
@@ -106,6 +136,8 @@ class AsanaClient:
             opts["completed_since"] = completed_since
         if modified_since:
             opts["modified_since"] = modified_since
+        if assignee is not None:
+            opts["assignee"] = assignee
         with span("Getting Asana tasks", opts=opts):
             loop = asyncio.get_event_loop()
             tasks_api_instance = asana.TasksApi(self.client)

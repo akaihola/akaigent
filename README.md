@@ -83,7 +83,7 @@ In addition to the above commands, you can now use the `rag-info` subcommand to 
 akaigent rag-info
 ```
 
-You can also use the `reindex-asana` subcommand to clear the RAG database and reindex all incomplete tasks from all your Asana workspaces:
+You can also use the `reindex-asana` subcommand to clear the RAG database and reindex all incomplete tasks from your Asana workspaces:
 
 ```bash
 akaigent reindex-asana
@@ -91,8 +91,12 @@ akaigent reindex-asana
 
 This will:
 - Delete all existing task embeddings in the RAG.
-- Fetch all incomplete tasks (`completed_since=now`) from all workspaces accessible by your Asana token.
-- Index those tasks into the RAG for fast semantic search.
+- For each workspace:
+  - Fetch all incomplete tasks assigned to each user
+  - Fetch all incomplete unassigned tasks
+- Index all these tasks into the RAG for fast semantic search.
+
+This approach complies with recent Asana API changes that require specifying an assignee or project when listing tasks, ensuring complete coverage of assigned and unassigned tasks.
 
 **Using Python's module execution:**
 
