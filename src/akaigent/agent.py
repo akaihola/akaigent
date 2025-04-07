@@ -155,11 +155,18 @@ async def async_main(
         async with deps.client:
             # History is now managed internally by the agent instance
             # Pass deserialized messages using the message_history parameter
-            result = await asana_rag_agent.run(
-                query, deps=deps, message_history=messages_for_run
-            )
-            print("\nAgent response:")
-            print(result.data)
+            try:
+                result = await asana_rag_agent.run(
+                    query, deps=deps, message_history=messages_for_run
+                )
+                print("\nAgent response:")
+                print(result.data)
+            except Exception as agent_exc:
+                import traceback
+                print("=== Exception inside agent.run() ===")
+                traceback.print_exc()
+                print("===================================")
+                raise
 
             # --- Save History ---
             try:

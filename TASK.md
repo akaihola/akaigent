@@ -19,8 +19,15 @@ Move an item from "In Progress" to the top of "Completed" when done.
 - [ ] Implement hybrid search (keyword + semantic)
 - [ ] Incremental updates to RAG system
 - [ ] Signal/Telegram/WhatsApp integration
+- [ ] Make sure asking for overdue tasks uses the due date filter when calling `get_tasks_from_rag`
+- [ ] Add the ability to filter by due date in `get_tasks_from_rag`
 
 ## In Progress
+
+- [ ] Add detailed logging for Asana task fetching and RetryError diagnostics
+  - [ ] Log request parameters before API calls
+  - [ ] Log full error details and request parameters on API failure
+  - [ ] Log error response content if available
 
 - [-] Implement unit tests for all components (pytest added as a dev dependency, tests for RAG system and agent.py added)
   - [x] Add a true unit test for `AsanaClient.get_users` that mocks only the underlying Asana API calls

@@ -31,9 +31,41 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
             projects = await ctx.deps.asana_client.get_projects(workspace_gid)
 
             # Get tasks directly in the workspace (not in any project)
-            workspace_tasks = await ctx.deps.asana_client.get_tasks(
-                workspace_gid=workspace_gid
-            )
+            try:
+                workspace_tasks = await ctx.deps.asana_client.get_tasks(
+                    workspace_gid=workspace_gid
+                )
+            except Exception as e:
+                print(
+                    f"[sync_all_asana_tasks] RetryError or API error fetching workspace tasks with workspace_gid={workspace_gid}"
+                )
+                if hasattr(e, "last_attempt"):
+                    last_exc = e.last_attempt.exception()
+                    print(f"Last exception: {repr(last_exc)}")
+                    if last_exc.__class__.__name__ == "ApiException":
+                        for attr in ["status", "reason", "body", "headers"]:
+                            val = getattr(last_exc, attr, None)
+                            if val:
+                                print(f"ApiException {attr}: {val}")
+                    response = getattr(last_exc, "response", None)
+                else:
+                    print(f"Exception: {repr(e)}")
+                    if e.__class__.__name__ == "ApiException":
+                        for attr in ["status", "reason", "body", "headers"]:
+                            val = getattr(e, attr, None)
+                            if val:
+                                print(f"ApiException {attr}: {val}")
+                    response = getattr(e, "response", None)
+                if response is not None:
+                    try:
+                        content = getattr(response, "text", None) or getattr(
+                            response, "content", None
+                        )
+                        if content:
+                            print(f"Error response content: {content}")
+                    except Exception as resp_ex:
+                        print(f"Could not read error response content: {resp_ex}")
+                raise
             log("info", f"Found {len(workspace_tasks)} tasks directly in workspace")
 
             # Add workspace tasks to RAG
@@ -49,9 +81,41 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
                 log("info", f"Syncing project: {project_name}")
 
                 # Get all tasks in the project
-                project_tasks = await ctx.deps.asana_client.get_tasks(
-                    project_gid=project_gid
-                )
+                try:
+                    project_tasks = await ctx.deps.asana_client.get_tasks(
+                        project_gid=project_gid
+                    )
+                except Exception as e:
+                    print(
+                        f"[sync_all_asana_tasks] RetryError or API error fetching project tasks with project_gid={project_gid}"
+                    )
+                    if hasattr(e, "last_attempt"):
+                        last_exc = e.last_attempt.exception()
+                        print(f"Last exception: {repr(last_exc)}")
+                        if last_exc.__class__.__name__ == "ApiException":
+                            for attr in ["status", "reason", "body", "headers"]:
+                                val = getattr(last_exc, attr, None)
+                                if val:
+                                    print(f"ApiException {attr}: {val}")
+                        response = getattr(last_exc, "response", None)
+                    else:
+                        print(f"Exception: {repr(e)}")
+                        if e.__class__.__name__ == "ApiException":
+                            for attr in ["status", "reason", "body", "headers"]:
+                                val = getattr(e, attr, None)
+                                if val:
+                                    print(f"ApiException {attr}: {val}")
+                        response = getattr(e, "response", None)
+                    if response is not None:
+                        try:
+                            content = getattr(response, "text", None) or getattr(
+                                response, "content", None
+                            )
+                            if content:
+                                print(f"Error response content: {content}")
+                        except Exception as resp_ex:
+                            print(f"Could not read error response content: {resp_ex}")
+                    raise
                 log("info", f"Found {len(project_tasks)} tasks in project")
 
                 # Add project tasks to RAG
@@ -70,9 +134,43 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
                     log("info", f"Syncing section: {section_name}")
 
                     # Get tasks in the section
-                    section_tasks = await ctx.deps.asana_client.get_tasks(
-                        section_gid=section_gid
-                    )
+                    try:
+                        section_tasks = await ctx.deps.asana_client.get_tasks(
+                            section_gid=section_gid
+                        )
+                    except Exception as e:
+                        print(
+                            f"[sync_all_asana_tasks] RetryError or API error fetching section tasks with section_gid={section_gid}"
+                        )
+                        if hasattr(e, "last_attempt"):
+                            last_exc = e.last_attempt.exception()
+                            print(f"Last exception: {repr(last_exc)}")
+                            if last_exc.__class__.__name__ == "ApiException":
+                                for attr in ["status", "reason", "body", "headers"]:
+                                    val = getattr(last_exc, attr, None)
+                                    if val:
+                                        print(f"ApiException {attr}: {val}")
+                            response = getattr(last_exc, "response", None)
+                        else:
+                            print(f"Exception: {repr(e)}")
+                            if e.__class__.__name__ == "ApiException":
+                                for attr in ["status", "reason", "body", "headers"]:
+                                    val = getattr(e, attr, None)
+                                    if val:
+                                        print(f"ApiException {attr}: {val}")
+                            response = getattr(e, "response", None)
+                        if response is not None:
+                            try:
+                                content = getattr(response, "text", None) or getattr(
+                                    response, "content", None
+                                )
+                                if content:
+                                    print(f"Error response content: {content}")
+                            except Exception as resp_ex:
+                                print(
+                                    f"Could not read error response content: {resp_ex}"
+                                )
+                        raise
                     log("info", f"Found {len(section_tasks)} tasks in section")
 
                     # Add section tasks to RAG
@@ -212,7 +310,7 @@ async def get_asana_task(ctx: RunContext[Deps], task_id: str) -> Dict[str, Any]:
     # Format the response for better readability
     formatted_task = {
         "id": task["gid"],
-        "name": task["name"],
+        "name": task.get("name", ""),
         "description": task.get("notes", ""),
         "completed": task.get("completed", False),
         "due_on": task.get("due_on", ""),
@@ -224,7 +322,7 @@ async def get_asana_task(ctx: RunContext[Deps], task_id: str) -> Dict[str, Any]:
     if task.get("workspace"):
         formatted_task["workspace"] = {
             "id": task["workspace"]["gid"],
-            "name": task["workspace"]["name"],
+            "name": task["workspace"].get("name", ""),
         }
 
     # Add project information
@@ -371,17 +469,53 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
         for workspace in workspaces:
             workspace_gid = workspace["gid"]
 
-            # Get recently modified tasks in the workspace
-            recent_tasks = await ctx.deps.asana_client.get_tasks(
-                workspace_gid=workspace_gid, modified_since=yesterday
-            )
+            # Fetch users in the workspace
+            users = await ctx.deps.asana_client.get_users(workspace_gid)
 
-            log(
-                "info",
-                f"Found {len(recent_tasks)} recently modified tasks"
-                " in workspace {workspace['name']}",
-            )
+            for user in users:
+                user_gid = user.get("gid")
+                user_name = user.get("name", "")
+                print(f"Fetching recently modified tasks for user '{user_name}' ({user_gid}) in workspace {workspace_gid}")
 
-            # Update the RAG with recent tasks
-            for task in recent_tasks:
-                await ctx.deps.rag_system.add_task(task)
+                try:
+                    recent_tasks = await ctx.deps.asana_client.get_tasks(
+                        workspace_gid=workspace_gid,
+                        assignee=user_gid,
+                        modified_since=yesterday,
+                    )
+                except Exception as e:
+                    print(f"[sync_recent_changes] RetryError or API error fetching recent tasks for user {user_name} ({user_gid}) in workspace {workspace_gid}")
+                    if hasattr(e, "last_attempt"):
+                        last_exc = e.last_attempt.exception()
+                        print(f"Last exception: {repr(last_exc)}")
+                        if last_exc.__class__.__name__ == "ApiException":
+                            for attr in ["status", "reason", "body", "headers"]:
+                                val = getattr(last_exc, attr, None)
+                                if val:
+                                    print(f"ApiException {attr}: {val}")
+                        response = getattr(last_exc, 'response', None)
+                    else:
+                        print(f"Exception: {repr(e)}")
+                        if e.__class__.__name__ == "ApiException":
+                            for attr in ["status", "reason", "body", "headers"]:
+                                val = getattr(e, attr, None)
+                                if val:
+                                    print(f"ApiException {attr}: {val}")
+                        response = getattr(e, 'response', None)
+                    if response is not None:
+                        try:
+                            content = getattr(response, 'text', None) or getattr(response, 'content', None)
+                            if content:
+                                print(f"Error response content: {content}")
+                        except Exception as resp_ex:
+                            print(f"Could not read error response content: {resp_ex}")
+                    continue
+
+                log(
+                    "info",
+                    f"Found {len(recent_tasks)} recently modified tasks for user '{user_name}'",
+                )
+
+                # Update the RAG with recent tasks
+                for task in recent_tasks:
+                    await ctx.deps.rag_system.add_task(task)

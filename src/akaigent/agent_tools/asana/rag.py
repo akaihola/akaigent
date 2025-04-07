@@ -84,30 +84,41 @@ class RagSystem:
 
     async def add_task(self, task: Dict[str, Any]) -> None:
         """Add or update a task in the RAG system."""
-        task_id = task["gid"]
+        task_id = task.get("gid", "UNKNOWN_GID")
+
+        print(f"[RAG] Adding task {task_id}")
+        print(f"[RAG] Task keys: {list(task.keys())}")
 
         # Prepare text content for embedding
-        text_content = f"Task: {task['name']}\n\nDescription: {task.get('notes', '')}"
+        try:
+            text_content = f"Task: {task.get('name', '')}\n\nDescription: {task.get('notes', '')}"
+        except Exception as e:
+            print(f"[RAG] Error preparing text_content: {e}")
+            raise
 
         # Get metadata to store
-        metadata = {
-            "task_id": task_id,
-            "task_name": task["name"],
-            "completed": task.get("completed", False),
-            "due_on": task.get("due_on", ""),
-            "workspace_id": (
-                task.get("workspace", {}).get("gid", "")
-                if task.get("workspace")
-                else ""
-            ),
-            "workspace_name": (
-                task.get("workspace", {}).get("name", "")
-                if task.get("workspace")
-                else ""
-            ),
-            "created_at": task.get("created_at", ""),
-            "modified_at": task.get("modified_at", ""),
-        }
+        try:
+            metadata = {
+                "task_id": task_id,
+                "task_name": task.get("name", ""),
+                "completed": task.get("completed", False),
+                "due_on": task.get("due_on", ""),
+                "workspace_id": (
+                    task.get("workspace", {}).get("gid", "")
+                    if task.get("workspace")
+                    else ""
+                ),
+                "workspace_name": (
+                    task.get("workspace", {}).get("name", "")
+                    if task.get("workspace")
+                    else ""
+                ),
+                "created_at": task.get("created_at", ""),
+                "modified_at": task.get("modified_at", ""),
+            }
+        except Exception as e:
+            print(f"[RAG] Error preparing metadata: {e}")
+            raise
 
         # Sanitize metadata: replace None with empty string
         metadata = {k: ("" if v is None else v) for k, v in metadata.items()}
@@ -119,8 +130,16 @@ class RagSystem:
             metadata["project_ids"] = ",".join(project_ids)
             metadata["project_names"] = ",".join(project_names)
 
+        print(f"[RAG] Metadata prepared: {metadata}")
+
         # Generate embedding
-        embedding = await self.get_embedding(text_content)
+        try:
+            embedding = await self.get_embedding(text_content)
+        except Exception as e:
+            print(f"[RAG] Error generating embedding: {e}")
+            raise
+
+        print(f"[RAG] Embedding generated for task {task_id}")
 
         # Add to collection
         with span("Adding task to RAG"):
@@ -140,6 +159,8 @@ class RagSystem:
                 "Adding task metadata",
                 {"task_id": task_id, "metadata": metadata},
             )
+
+            print(f"[RAG] Adding to collection: task_id={task_id}")
 
             # Add the task
             self.collection.add(

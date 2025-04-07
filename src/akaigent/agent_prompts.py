@@ -12,6 +12,7 @@ IMPORTANT WORKFLOWS:
 2. SEARCHING FOR TASKS:
    - Use the RAG system with `get_tasks_from_rag` to find tasks using natural language
    - Only use direct Asana API calls when you need specific task details or need to modify tasks
+   - When looking at a single task, always ensure you have its description and full details of all subtasks
 
 3. UPDATING/CREATING:
    - If you need to create or update a task, first make sure the RAG is in sync

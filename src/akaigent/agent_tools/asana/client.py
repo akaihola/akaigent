@@ -141,8 +141,38 @@ class AsanaClient:
         with span("Getting Asana tasks", opts=opts):
             loop = asyncio.get_event_loop()
             tasks_api_instance = asana.TasksApi(self.client)
-            tasks = await loop.run_in_executor(None, tasks_api_instance.get_tasks, opts)
-            return list(tasks)
+            try:
+                tasks = await loop.run_in_executor(
+                    None, tasks_api_instance.get_tasks, opts
+                )
+                return list(tasks)
+            except Exception as e:
+                print(
+                    f"[AsanaClient.get_tasks] Error fetching tasks with parameters: {opts}"
+                )
+                print(f"[AsanaClient.get_tasks] Exception: {repr(e)}")
+                # If it's an ApiException, print more details
+                if e.__class__.__name__ == "ApiException":
+                    for attr in ["status", "reason", "body", "headers"]:
+                        val = getattr(e, attr, None)
+                        if val:
+                            print(f"[AsanaClient.get_tasks] ApiException {attr}: {val}")
+                # Attempt to log response content if available
+                response = getattr(e, "response", None)
+                if response is not None:
+                    try:
+                        content = getattr(response, "text", None) or getattr(
+                            response, "content", None
+                        )
+                        if content:
+                            print(
+                                f"[AsanaClient.get_tasks] Error response content: {content}"
+                            )
+                    except Exception as resp_ex:
+                        print(
+                            f"[AsanaClient.get_tasks] Could not read error response content: {resp_ex}"
+                        )
+                raise
 
     @retry(
         stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)

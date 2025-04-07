@@ -217,5 +217,14 @@ def entrypoint():
     app()
 
 
+import sys
+import traceback
+
 if __name__ == "__main__":
-    entrypoint()
+    try:
+        entrypoint()
+    except Exception as e:
+        print("=== Uncaught Exception ===")
+        traceback.print_exc()
+        print("==========================")
+        sys.exit(1)
