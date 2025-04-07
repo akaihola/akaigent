@@ -163,6 +163,7 @@ async def async_main(
                 print(result.data)
             except Exception as agent_exc:
                 import traceback
+
                 print("=== Exception inside agent.run() ===")
                 traceback.print_exc()
                 print("===================================")

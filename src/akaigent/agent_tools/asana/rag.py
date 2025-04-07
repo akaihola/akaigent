@@ -91,7 +91,9 @@ class RagSystem:
 
         # Prepare text content for embedding
         try:
-            text_content = f"Task: {task.get('name', '')}\n\nDescription: {task.get('notes', '')}"
+            text_content = (
+                f"Task: {task.get('name', '')}\n\nDescription: {task.get('notes', '')}"
+            )
         except Exception as e:
             print(f"[RAG] Error preparing text_content: {e}")
             raise

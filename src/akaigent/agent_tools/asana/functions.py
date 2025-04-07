@@ -475,7 +475,9 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
             for user in users:
                 user_gid = user.get("gid")
                 user_name = user.get("name", "")
-                print(f"Fetching recently modified tasks for user '{user_name}' ({user_gid}) in workspace {workspace_gid}")
+                print(
+                    f"Fetching recently modified tasks for user '{user_name}' ({user_gid}) in workspace {workspace_gid}"
+                )
 
                 try:
                     recent_tasks = await ctx.deps.asana_client.get_tasks(
@@ -484,7 +486,9 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
                         modified_since=yesterday,
                     )
                 except Exception as e:
-                    print(f"[sync_recent_changes] RetryError or API error fetching recent tasks for user {user_name} ({user_gid}) in workspace {workspace_gid}")
+                    print(
+                        f"[sync_recent_changes] RetryError or API error fetching recent tasks for user {user_name} ({user_gid}) in workspace {workspace_gid}"
+                    )
                     if hasattr(e, "last_attempt"):
                         last_exc = e.last_attempt.exception()
                         print(f"Last exception: {repr(last_exc)}")
@@ -493,7 +497,7 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
                                 val = getattr(last_exc, attr, None)
                                 if val:
                                     print(f"ApiException {attr}: {val}")
-                        response = getattr(last_exc, 'response', None)
+                        response = getattr(last_exc, "response", None)
                     else:
                         print(f"Exception: {repr(e)}")
                         if e.__class__.__name__ == "ApiException":
@@ -501,10 +505,12 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
                                 val = getattr(e, attr, None)
                                 if val:
                                     print(f"ApiException {attr}: {val}")
-                        response = getattr(e, 'response', None)
+                        response = getattr(e, "response", None)
                     if response is not None:
                         try:
-                            content = getattr(response, 'text', None) or getattr(response, 'content', None)
+                            content = getattr(response, "text", None) or getattr(
+                                response, "content", None
+                            )
                             if content:
                                 print(f"Error response content: {content}")
                         except Exception as resp_ex:
