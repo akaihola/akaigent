@@ -1,7 +1,6 @@
 import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
 from typer.testing import CliRunner
 
 from akaigent.cli import app
@@ -10,11 +9,8 @@ from akaigent.utils.env import OpenAIConfig
 runner = CliRunner()
 
 
-@pytest.mark.skip(
-    reason="CLI async test - skipping until refactored to await async code properly",
-)
 @patch("akaigent.utils.env.get_llm_provider_config")
-@patch("akaigent.agent_tools.asana.client.AsanaClient")
+@patch("akaigent.cli.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls, mock_get_config):
     os.environ["ASANA_TOKEN"] = "dummy"
@@ -32,7 +28,7 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls, mock_get_config):
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
 
-    mock_asana.get_users = AsyncMock(return_value=[])
+    mock_asana.get_users = AsyncMock(return_value=[{"gid": "u1", "name": "User 1"}])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
