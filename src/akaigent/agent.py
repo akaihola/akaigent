@@ -94,7 +94,9 @@ DEFAULT_MODEL = "google-gla:gemini-2.5-pro-exp-03-25"
 
 
 async def async_main(
-    query: str, new_prompt: bool = False, model_name: str | None = None,
+    query: str,
+    new_prompt: bool = False,
+    model_name: str | None = None,
 ):
     """Run the agent with the given query and options."""
     # logfire.configure moved to cli.py to enable debug logs during CLI commands
@@ -187,7 +189,9 @@ async def async_main(
         # Pass deserialized messages using the message_history parameter
         try:
             result = await asana_rag_agent.run(
-                query, deps=deps, message_history=messages_for_run,
+                query,
+                deps=deps,
+                message_history=messages_for_run,
             )
             print("\nAgent response:")
             print(result.data)

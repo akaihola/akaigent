@@ -26,7 +26,10 @@ def mock_chromadb_client():
 @patch("chromadb.PersistentClient")
 @patch("os.makedirs")
 async def rag_system(
-    mock_makedirs, mock_persistent_client, mock_chromadb_client, tmp_path,
+    mock_makedirs,
+    mock_persistent_client,
+    mock_chromadb_client,
+    tmp_path,
 ):
     """Fixture for an initialized RagSystem instance with mocks."""
     # Configure the mock PersistentClient to return our specific mock client instance
@@ -56,7 +59,8 @@ async def test_rag_system_initialization(rag_system):
     # Check if collection was created (since get_collection initially failed)
     mock_chromadb_client.get_collection.assert_called_once_with(name="asana_tasks")
     mock_chromadb_client.create_collection.assert_called_once_with(
-        name="asana_tasks", metadata={"hnsw:space": "cosine"},
+        name="asana_tasks",
+        metadata={"hnsw:space": "cosine"},
     )
     assert system.client == mock_chromadb_client
     assert system.collection is not None
@@ -73,7 +77,8 @@ async def test_rag_system_initialization_existing_collection(tmp_path):
     with (
         patch("os.makedirs") as mock_makedirs,
         patch(
-            "chromadb.PersistentClient", return_value=mock_client_instance,
+            "chromadb.PersistentClient",
+            return_value=mock_client_instance,
         ) as mock_persistent_client,
     ):
         storage_path = str(tmp_path / "test_rag_db_existing")
@@ -119,7 +124,8 @@ async def test_get_embedding_openai(mock_async_openai, rag_system):
     mock_async_openai.assert_called_once_with(api_key="fake-key", base_url=None)
     # Check if embeddings.create was called correctly
     mock_openai_instance.embeddings.create.assert_awaited_once_with(
-        input=test_text, model="text-embedding-ada-002",
+        input=test_text,
+        model="text-embedding-ada-002",
     )
     # Check the returned embedding
     assert embedding == [0.1, 0.2, 0.3]
@@ -226,7 +232,9 @@ async def test_delete_task_exception(rag_system):
 
         # Verify error was logged via logfire.log
         mock_log.assert_any_call(
-            "error", "Error deleting task from RAG", {"error": "Database error"},
+            "error",
+            "Error deleting task from RAG",
+            {"error": "Database error"},
         )
 
 
@@ -277,7 +285,9 @@ async def test_search_no_filters(mock_get_embedding, rag_system):
 
     # Verify query was called with correct parameters
     mock_collection.query.assert_called_once_with(
-        query_embeddings=[[0.1, 0.2, 0.3]], n_results=5, where=None,
+        query_embeddings=[[0.1, 0.2, 0.3]],
+        n_results=5,
+        where=None,
     )
 
     # Verify the results are formatted correctly
@@ -344,7 +354,9 @@ async def test_search_with_filters(mock_get_embedding, rag_system):
         "project_ids": {"$contains": "proj1"},
     }
     mock_collection.query.assert_called_once_with(
-        query_embeddings=[[0.1, 0.2, 0.3]], n_results=3, where=expected_chroma_filter,
+        query_embeddings=[[0.1, 0.2, 0.3]],
+        n_results=3,
+        where=expected_chroma_filter,
     )
 
     # Verify the results are formatted correctly

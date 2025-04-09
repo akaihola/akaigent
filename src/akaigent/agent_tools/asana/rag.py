@@ -46,7 +46,8 @@ class RagSystem:
 
             # Initialize ChromaDB
             self.client = chromadb.PersistentClient(
-                path=self.storage_path, settings=Settings(anonymized_telemetry=False),
+                path=self.storage_path,
+                settings=Settings(anonymized_telemetry=False),
             )
 
             # Get or create collection
@@ -59,7 +60,8 @@ class RagSystem:
                 )
             except Exception:
                 self.collection = self.client.create_collection(
-                    name="asana_tasks", metadata={"hnsw:space": "cosine"},
+                    name="asana_tasks",
+                    metadata={"hnsw:space": "cosine"},
                 )
                 log("info", "Created new RAG collection")
 
@@ -71,7 +73,8 @@ class RagSystem:
             except Exception:
                 pass
             self.collection = self.client.create_collection(
-                name="asana_tasks", metadata={"hnsw:space": "cosine"},
+                name="asana_tasks",
+                metadata={"hnsw:space": "cosine"},
             )
 
     async def get_embedding(self, text: str) -> list[float]:
@@ -84,7 +87,8 @@ class RagSystem:
                     base_url=self.openai_api_base if self.openai_api_base else None,
                 )
                 response = await openai_client.embeddings.create(
-                    input=text, model=model_name,
+                    input=text,
+                    model=model_name,
                 )
                 return response.data[0].embedding
             raise ValueError(f"Unsupported embedding model: {self.embedding_model}")
@@ -188,7 +192,10 @@ class RagSystem:
                 log("error", "Error deleting task from RAG", {"error": str(e)})
 
     async def search(
-        self, query: str, filters: dict[str, Any] | None = None, limit: int = 10,
+        self,
+        query: str,
+        filters: dict[str, Any] | None = None,
+        limit: int = 10,
     ) -> list[dict[str, Any]]:
         """Search for tasks matching the query and filters."""
         with span("Searching RAG", query=query, filters=filters, limit=limit):
@@ -213,7 +220,9 @@ class RagSystem:
 
             # Search collection
             results = self.collection.query(
-                query_embeddings=[query_embedding], n_results=limit, where=chroma_filter,
+                query_embeddings=[query_embedding],
+                n_results=limit,
+                where=chroma_filter,
             )
 
             # Format results

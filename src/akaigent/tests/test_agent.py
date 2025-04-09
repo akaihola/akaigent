@@ -18,7 +18,9 @@ from akaigent.agent_dependencies import Deps
 @patch("akaigent.agent.AsanaClient")
 @patch("akaigent.agent.RagSystem")
 async def test_initialize_dependencies(
-    mock_rag_system_class, mock_asana_client_class, mock_async_client_class,
+    mock_rag_system_class,
+    mock_asana_client_class,
+    mock_async_client_class,
 ):
     """Test that initialize_dependencies correctly sets up all required dependencies.
 
@@ -81,8 +83,7 @@ async def test_initialize_dependencies(
 
 @pytest.mark.asyncio
 async def test_initialize_dependencies_missing_token():
-    """Test that initialize_dependencies raises ValueError when ASANA_TOKEN is missing.
-    """
+    """Test that initialize_dependencies raises ValueError when ASANA_TOKEN is missing."""
     # Mock environment with missing ASANA_TOKEN
     with (
         patch.dict(os.environ, {"ASANA_TOKEN": "", "OPENAI_API_KEY": "test-key"}),
@@ -96,10 +97,11 @@ async def test_initialize_dependencies_missing_token():
 @patch("akaigent.agent.AsanaClient")
 @patch("akaigent.agent.RagSystem")
 async def test_initialize_dependencies_default_values(
-    mock_rag_system_class, mock_asana_client_class, mock_async_client_class,
+    mock_rag_system_class,
+    mock_asana_client_class,
+    mock_async_client_class,
 ):
-    """Test that initialize_dependencies uses default values when optional env vars are missing.
-    """
+    """Test that initialize_dependencies uses default values when optional env vars are missing."""
     # Setup mocks
     mock_client = MagicMock()
     mock_async_client_class.return_value = mock_client

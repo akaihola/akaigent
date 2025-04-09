@@ -58,7 +58,9 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
                 if response is not None:
                     try:
                         content = getattr(response, "text", None) or getattr(
-                            response, "content", None,
+                            response,
+                            "content",
+                            None,
                         )
                         if content:
                             print(f"Error response content: {content}")
@@ -108,7 +110,9 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
                     if response is not None:
                         try:
                             content = getattr(response, "text", None) or getattr(
-                                response, "content", None,
+                                response,
+                                "content",
+                                None,
                             )
                             if content:
                                 print(f"Error response content: {content}")
@@ -161,7 +165,9 @@ async def sync_all_asana_tasks(ctx: RunContext[Deps]) -> str:
                         if response is not None:
                             try:
                                 content = getattr(response, "text", None) or getattr(
-                                    response, "content", None,
+                                    response,
+                                    "content",
+                                    None,
                                 )
                                 if content:
                                     print(f"Error response content: {content}")
@@ -221,7 +227,9 @@ async def get_tasks_from_rag(
     # Execute search
     with span("Searching RAG", query=query, filters=filters):
         results = await ctx.deps.rag_system.search(
-            query=query, filters=filters, limit=limit or 10,
+            query=query,
+            filters=filters,
+            limit=limit or 10,
         )
 
         # Format results for better readability
@@ -271,7 +279,8 @@ async def list_asana_workspaces(ctx: RunContext[Deps]) -> list[dict[str, str]]:
 
 
 async def list_asana_projects(
-    ctx: RunContext[Deps], workspace_id: str,
+    ctx: RunContext[Deps],
+    workspace_id: str,
 ) -> list[dict[str, str]]:
     """List all projects in a specific Asana workspace.
 
@@ -513,7 +522,9 @@ async def sync_recent_changes(ctx: RunContext[Deps]) -> None:
                     if response is not None:
                         try:
                             content = getattr(response, "text", None) or getattr(
-                                response, "content", None,
+                                response,
+                                "content",
+                                None,
                             )
                             if content:
                                 print(f"Error response content: {content}")

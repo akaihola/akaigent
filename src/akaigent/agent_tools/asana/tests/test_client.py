@@ -57,7 +57,8 @@ async def test_get_tasks_unassigned(mock_get_tasks, mock_client):
 @patch("asyncio.get_event_loop")
 @pytest.mark.asyncio
 async def test_get_users_returns_expected_users(
-    mock_get_event_loop, mock_users_api_cls,
+    mock_get_event_loop,
+    mock_users_api_cls,
 ):
     fake_users = [
         {"gid": "1", "name": "Alice", "email": "alice@example.com"},

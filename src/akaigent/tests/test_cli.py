@@ -1,3 +1,4 @@
+import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from typer.testing import CliRunner
@@ -10,7 +11,6 @@ runner = CliRunner()
 @patch("akaigent.agent_tools.asana.client.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
-    import os
 
     os.environ["ASANA_TOKEN"] = "dummy"
     os.environ["OPENAI_API_KEY"] = "dummy"
@@ -19,7 +19,6 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
-    from unittest.mock import AsyncMock
 
     mock_asana.get_users = AsyncMock(return_value=[])
 
@@ -27,7 +26,6 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
     mock_asana_cls.return_value = mock_asana
 
     # Mock workspaces and tasks as async functions
-    from unittest.mock import AsyncMock
 
     mock_asana.get_workspaces = AsyncMock(
         return_value=[
@@ -53,8 +51,6 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
     assert mock_rag.clear.call_count == 1
 
     # Verify add_task called for each task
-    import os
-
     os.environ["ASANA_TOKEN"] = "dummy"
     os.environ["OPENAI_API_KEY"] = "dummy"
 
@@ -64,17 +60,13 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
 @patch("akaigent.agent_tools.asana.client.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
-
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
-    from unittest.mock import AsyncMock
 
     mock_asana.get_users = AsyncMock(return_value=[])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
-
-    from unittest.mock import AsyncMock
 
     mock_asana.get_workspaces = AsyncMock(return_value=[])
 
@@ -85,8 +77,6 @@ def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
     assert mock_rag.clear.call_count == 1
     mock_rag.add_task.assert_not_called()
 
-    import os
-
     os.environ["ASANA_TOKEN"] = "dummy"
     os.environ["OPENAI_API_KEY"] = "dummy"
 
@@ -94,17 +84,13 @@ def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
 @patch("akaigent.agent_tools.asana.client.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
-
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
-    from unittest.mock import AsyncMock
 
     mock_asana.get_users = AsyncMock(return_value=[])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
-
-    from unittest.mock import AsyncMock
 
     mock_asana.get_workspaces = AsyncMock(
         return_value=[{"gid": "ws1", "name": "Workspace 1"}],

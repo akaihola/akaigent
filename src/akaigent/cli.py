@@ -16,7 +16,8 @@ load_dotenv()
 app = typer.Typer()
 
 logfire.configure(
-    send_to_logfire="if-token-present", console=ConsoleOptions(min_log_level="info"),
+    send_to_logfire="if-token-present",
+    console=ConsoleOptions(min_log_level="info"),
 )
 
 
@@ -82,8 +83,7 @@ async def initialize_dependencies() -> Deps:
 
 @app.command()
 def rag_info():
-    """Display information about the RAG system.
-    """
+    """Display information about the RAG system."""
     deps = asyncio.run(initialize_dependencies())
     rag_system = deps.rag_system
 
@@ -115,8 +115,7 @@ def rag_info():
 
 @app.command()
 def reindex_asana():
-    """Empty the RAG, fetch all incomplete Asana tasks, and index them.
-    """
+    """Empty the RAG, fetch all incomplete Asana tasks, and index them."""
     import asyncio
     import os
 
@@ -227,12 +226,14 @@ def inspect_chromadb_cmd():
 def prompt(
     query: list[str] = typer.Argument(..., help="Your prompt words"),
     new: bool = typer.Option(
-        False, "--new", "-n", help="Start a new prompt without history",
+        False,
+        "--new",
+        "-n",
+        help="Start a new prompt without history",
     ),
     model: str = typer.Option(None, "--model", help="Language model to use"),
 ):
-    """Run the agent with the given query.
-    """
+    """Run the agent with the given query."""
     from akaigent.agent import handle_query
 
     prompt_text = " ".join(query)
@@ -241,8 +242,7 @@ def prompt(
 
 @app.callback()
 def main(query: str = typer.Option(None)):
-    """Akaigent - Asana Task Assistant Agent
-    """
+    """Akaigent - Asana Task Assistant Agent"""
     if query:
         # If a query is provided as a command-line argument, run the agent with it
         os.environ["QUERY"] = query  # Set the query as an environment variable
