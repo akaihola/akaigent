@@ -46,12 +46,28 @@ async def initialize_dependencies() -> Deps:
     # Initialize RAG system
     rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
     embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
-    openai_api_key = os.environ["OPENAI_API_KEY"]
+
+    use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
+    if use_openrouter:
+        openai_api_key = os.getenv("OPENROUTER_API_KEY")
+        openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
+        if not openai_api_key or not openai_api_base:
+            raise ValueError(
+                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+            )
+    else:
+        openai_api_key = os.getenv("OPENAI_API_KEY")
+        openai_api_base = None
+        if not openai_api_key:
+            raise ValueError(
+                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false"
+            )
 
     rag_system = RagSystem(
         storage_path=rag_storage_path,
         embedding_model=embedding_model,
         openai_api_key=openai_api_key,
+        openai_api_base=openai_api_base,
     )
 
     # Ensure the RAG system is initialized
@@ -113,9 +129,21 @@ def reindex_asana():
         if not asana_token:
             raise ValueError("ASANA_TOKEN environment variable is required")
 
-        openai_api_key = os.getenv("OPENAI_API_KEY")
-        if not openai_api_key:
-            raise ValueError("OPENAI_API_KEY environment variable is required")
+        use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
+        if use_openrouter:
+            openai_api_key = os.getenv("OPENROUTER_API_KEY")
+            openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
+            if not openai_api_key or not openai_api_base:
+                raise ValueError(
+                    "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+                )
+        else:
+            openai_api_key = os.getenv("OPENAI_API_KEY")
+            openai_api_base = None
+            if not openai_api_key:
+                raise ValueError(
+                    "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false"
+                )
 
         rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
         embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
@@ -126,6 +154,7 @@ def reindex_asana():
             storage_path=rag_storage_path,
             embedding_model=embedding_model,
             openai_api_key=openai_api_key,
+            openai_api_base=openai_api_base,
         )
         await rag_system.initialize()
 

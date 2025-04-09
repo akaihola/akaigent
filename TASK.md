@@ -3,7 +3,7 @@
 This file tracks all tasks, both completed and pending, for the Akaigent project.
 The "Backlog" section is inverted: add new tasks to the top, priority grows downwards. Legend: `- [ ] A raw idea`, `- [x] An idea which has been decided to be implemented`.
 Move an item from "Backlog" to the top of "In Progress" when work starts.
-"In Progress" section legend: `- [ ] An item being planned`, `- [-] An item with planning complete, and code and test changes ongoing`, `- [x] An item whose implementation is complete, but documentation updates still ongoing`. Add subtasks as indented checkboxes, and mermaid diagrams below all items in \`\`\`mermaid \`\`\` blocks. Those may be added also when discovered during work.
+"In Progress" section legend: `- [ ] An item being planned`, `- [-] An item with planning complete, and code and test changes ongoing`, `- [x] An item whose implementation is complete, but documentation updates still ongoing`. Add subtasks as indented checkboxes, and mermaid diagrams below all items in ```mermaid ``` blocks. Those may be added also when discovered during work.
 Move an item from "In Progress" to the top of "Completed" when done.
 "Completed" section legend: `- [x] An item with completed implementation, tests and documentation (YYYY-MM-DD)`.
 
@@ -23,6 +23,14 @@ Move an item from "In Progress" to the top of "Completed" when done.
 - [ ] Add the ability to filter by due date in `get_tasks_from_rag`
 
 ## In Progress
+
+- [x] Add support for OpenRouter models (2025-04-08)
+  - [x] Add environment variables OPENROUTER_API_KEY, OPENROUTER_API_BASE_URL, USE_OPENROUTER
+  - [x] Update agent initialization to switch between OpenAI and OpenRouter
+  - [x] Update documentation and .env.example
+  - [x] Add unit tests for OpenRouter configuration logic
+  - [x] Verify correct API key and base URL selection
+  - [x] Handle edge and failure cases
 
 - [ ] Add detailed logging for Asana task fetching and RetryError diagnostics
   - [ ] Log request parameters before API calls
