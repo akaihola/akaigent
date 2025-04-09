@@ -30,7 +30,12 @@ class RagSystem:
         """
         self.storage_path = storage_path
         self.embedding_model = embedding_model
-        self.openai_api_key = openai_api_key or os.getenv("OPENAI_API_KEY")
+
+        # Always prefer OPENAI_API_KEY for OpenAI embeddings, regardless of USE_OPENROUTER
+        if self.embedding_model.startswith("openai:"):
+            self.openai_api_key = os.getenv("OPENAI_API_KEY")
+        else:
+            self.openai_api_key = openai_api_key or os.getenv("OPENAI_API_KEY")
         self.openai_api_base = openai_api_base
         self.client = None
         self.collection = None
@@ -82,9 +87,10 @@ class RagSystem:
         with span("Generating embedding"):
             if self.embedding_model.startswith("openai:"):
                 model_name = self.embedding_model.split(":", 1)[1]
+                # Force OpenAI API base URL for OpenAI embedding models
                 openai_client = AsyncOpenAI(
                     api_key=self.openai_api_key,
-                    base_url=self.openai_api_base if self.openai_api_base else None,
+                    base_url="https://api.openai.com/v1",
                 )
                 response = await openai_client.embeddings.create(
                     input=text,

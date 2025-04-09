@@ -176,6 +176,7 @@ def reindex_asana():
                         await rag_system.add_task(task)
                     except Exception as e:
                         print(f"      Error indexing task {task.get('gid')}: {e}")
+                        raise
 
             # Fetching unassigned tasks requires Asana Premium (search API).
             # Skipping unassigned task indexing for now.

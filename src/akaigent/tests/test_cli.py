@@ -123,7 +123,7 @@ def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
 
     result = runner.invoke(app, ["reindex-asana"])
 
-    assert result.exit_code == 0
+    assert result.exit_code != 0
     assert "Error indexing task t1" in result.output
 
     assert mock_rag.clear.call_count == 1

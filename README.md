@@ -95,8 +95,9 @@ This will:
   - Fetch all incomplete tasks assigned to each user
   - **Note:** Fetching unassigned tasks requires Asana Premium (search API) and is currently **skipped** for free accounts.
 - Index all these tasks into the RAG for fast semantic search.
-
 This approach complies with recent Asana API changes that require specifying an assignee or project when listing tasks, ensuring complete coverage of assigned and unassigned tasks.
+
+**Important:** If an error occurs during embedding generation (e.g., API returns 404 Not Found), the `akaigent reindex-asana` command will now terminate immediately. This prevents silent failures and ensures data consistency. If you encounter such errors, verify your API credentials, model availability, or network connectivity before retrying.
 
 **Using Python's module execution:**
 

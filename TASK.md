@@ -24,6 +24,13 @@ Move an item from "In Progress" to the top of "Completed" when done.
 
 ## In Progress
 
+- [ ] Make `akaigent reindex-asana` terminate immediately on first embedding generation error
+  - [ ] Detect 404 or other embedding API errors during reindexing
+  - [ ] Raise an exception or exit process on first such error
+  - [ ] Add unit test to verify early termination behavior
+  - [ ] Update documentation if needed
+
+
 - [ ] Refactor duplicated environment variable handling for OpenRouter and OpenAI
   - [ ] Identify duplicated code in cli.py and agent.py
   - [ ] Extract common logic into shared helpers
