@@ -115,7 +115,7 @@ async def test_get_embedding_openai(mock_async_openai, rag_system):
     embedding = await system.get_embedding(test_text)
 
     # Check if AsyncOpenAI was initialized correctly
-    mock_async_openai.assert_called_once_with(api_key="fake-key")
+    mock_async_openai.assert_called_once_with(api_key="fake-key", base_url=None)
     # Check if embeddings.create was called correctly
     mock_openai_instance.embeddings.create.assert_awaited_once_with(
         input=test_text, model="text-embedding-ada-002"

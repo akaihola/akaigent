@@ -213,6 +213,19 @@ def reindex_asana():
 
 
 @app.command()
+def inspect_chromadb_cmd():
+    """
+    Inspect contents of the ChromaDB 'asana_tasks' collection.
+
+    Connects to the local ChromaDB instance at './asana_rag_db', fetches all entries,
+    and prints metadata, truncated document content, and embedding info for each task.
+    """
+    from akaigent.tools.inspect_chromadb import inspect_chromadb
+
+    inspect_chromadb()
+
+
+@app.command()
 def prompt(
     query: list[str] = typer.Argument(..., help="Your prompt words"),
     new: bool = typer.Option(

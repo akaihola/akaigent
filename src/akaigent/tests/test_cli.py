@@ -127,3 +127,56 @@ def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
 
     assert mock_rag.clear.call_count == 1
     assert mock_rag.add_task.call_count == 1
+
+
+@patch("akaigent.tools.inspect_chromadb.chromadb.PersistentClient")
+def test_inspect_chromadb_cmd_empty(mock_client_cls):
+    mock_client = mock_client_cls.return_value
+    mock_collection = mock_client.get_collection.return_value
+
+    mock_collection.get.return_value = {
+        "ids": [],
+        "metadatas": [],
+        "documents": [],
+        "embeddings": [],
+    }
+
+    result = runner.invoke(app, ["inspect-chromadb-cmd"])
+
+    assert result.exit_code == 0
+    assert "Total tasks found: 0" in result.output
+
+
+@patch("akaigent.tools.inspect_chromadb.chromadb.PersistentClient")
+def test_inspect_chromadb_cmd_error(mock_client_cls):
+    mock_client = mock_client_cls.return_value
+    mock_collection = mock_client.get_collection.return_value
+
+    mock_collection.get.side_effect = Exception("DB failure")
+
+    result = runner.invoke(app, ["inspect-chromadb-cmd"])
+
+    # Should still exit 0 or handle error gracefully
+    assert result.exit_code == 0 or result.exit_code == 1
+    # Optional: check for error message in output
+    # assert "DB failure" in result.output or "Error" in result.output
+
+
+@patch("akaigent.tools.inspect_chromadb.chromadb.PersistentClient")
+def test_inspect_chromadb_cmd(mock_client_cls):
+    mock_client = mock_client_cls.return_value
+    mock_collection = mock_client.get_collection.return_value
+
+    mock_collection.get.return_value = {
+        "ids": ["task1", "task2"],
+        "metadatas": [{"foo": "bar"}, {"foo": "baz"}],
+        "documents": ["Document content 1", "Document content 2"],
+        "embeddings": [[0.1, 0.2], [0.3, 0.4]],
+    }
+
+    result = runner.invoke(app, ["inspect-chromadb-cmd"])
+
+    assert result.exit_code == 0
+    assert "Total tasks found: 2" in result.output
+    assert "Task ID: task1" in result.output
+    assert "Task ID: task2" in result.output

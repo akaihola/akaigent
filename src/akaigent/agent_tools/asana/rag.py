@@ -16,17 +16,20 @@ class RagSystem:
         storage_path: str = "./asana_rag_db",
         embedding_model: str = "openai:text-embedding-ada-002",
         openai_api_key: Optional[str] = None,
+        openai_api_base: Optional[str] = None,
     ):
         """Initialize the RAG system.
 
         Args:
             storage_path: Path to store the ChromaDB database
             embedding_model: Model to use for embeddings
-            openai_api_key: OpenAI API key for embeddings (if using OpenAI)
+            openai_api_key: OpenAI or OpenRouter API key
+            openai_api_base: Base URL for OpenAI-compatible API (e.g., OpenRouter)
         """
         self.storage_path = storage_path
         self.embedding_model = embedding_model
         self.openai_api_key = openai_api_key or os.getenv("OPENAI_API_KEY")
+        self.openai_api_base = openai_api_base
         self.client = None
         self.collection = None
 
@@ -74,7 +77,10 @@ class RagSystem:
         with span("Generating embedding"):
             if self.embedding_model.startswith("openai:"):
                 model_name = self.embedding_model.split(":", 1)[1]
-                openai_client = AsyncOpenAI(api_key=self.openai_api_key)
+                openai_client = AsyncOpenAI(
+                    api_key=self.openai_api_key,
+                    base_url=self.openai_api_base if self.openai_api_base else None,
+                )
                 response = await openai_client.embeddings.create(
                     input=text, model=model_name
                 )

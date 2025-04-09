@@ -69,6 +69,7 @@ async def test_initialize_dependencies(
             storage_path="./test_rag_path",
             embedding_model="test-embedding-model",
             openai_api_key="test-openai-key",
+            openai_api_base=None,
         )
 
         # Verify RagSystem.initialize was called
@@ -133,6 +134,7 @@ async def test_initialize_dependencies_default_values(
             storage_path="./asana_rag_db",  # Default value
             embedding_model="openai:text-embedding-ada-002",  # Default value
             openai_api_key="test-openai-key",
+            openai_api_base=None,
         )
 
         # Verify other components
