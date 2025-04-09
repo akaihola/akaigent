@@ -76,7 +76,7 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls, mock_get_config):
     assert mock_rag.add_task.call_count == 3
 
 
-@patch("akaigent.agent_tools.asana.client.AsanaClient")
+@patch("akaigent.cli.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
     mock_rag = AsyncMock()
