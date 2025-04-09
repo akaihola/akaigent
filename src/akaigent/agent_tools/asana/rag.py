@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import chromadb
 import os
+from typing import Any
+
+import chromadb
 from chromadb import Settings
-from logfire import span, log
+from logfire import log, span
 from openai import AsyncOpenAI
-from typing import Optional, List, Dict, Any
 
 
 class RagSystem:
@@ -15,8 +16,8 @@ class RagSystem:
         self,
         storage_path: str = "./asana_rag_db",
         embedding_model: str = "openai:text-embedding-ada-002",
-        openai_api_key: Optional[str] = None,
-        openai_api_base: Optional[str] = None,
+        openai_api_key: str | None = None,
+        openai_api_base: str | None = None,
     ):
         """Initialize the RAG system.
 
@@ -25,6 +26,7 @@ class RagSystem:
             embedding_model: Model to use for embeddings
             openai_api_key: OpenAI or OpenRouter API key
             openai_api_base: Base URL for OpenAI-compatible API (e.g., OpenRouter)
+
         """
         self.storage_path = storage_path
         self.embedding_model = embedding_model
@@ -44,7 +46,7 @@ class RagSystem:
 
             # Initialize ChromaDB
             self.client = chromadb.PersistentClient(
-                path=self.storage_path, settings=Settings(anonymized_telemetry=False)
+                path=self.storage_path, settings=Settings(anonymized_telemetry=False),
             )
 
             # Get or create collection
@@ -57,7 +59,7 @@ class RagSystem:
                 )
             except Exception:
                 self.collection = self.client.create_collection(
-                    name="asana_tasks", metadata={"hnsw:space": "cosine"}
+                    name="asana_tasks", metadata={"hnsw:space": "cosine"},
                 )
                 log("info", "Created new RAG collection")
 
@@ -69,10 +71,10 @@ class RagSystem:
             except Exception:
                 pass
             self.collection = self.client.create_collection(
-                name="asana_tasks", metadata={"hnsw:space": "cosine"}
+                name="asana_tasks", metadata={"hnsw:space": "cosine"},
             )
 
-    async def get_embedding(self, text: str) -> List[float]:
+    async def get_embedding(self, text: str) -> list[float]:
         """Get embedding for text using the configured model."""
         with span("Generating embedding"):
             if self.embedding_model.startswith("openai:"):
@@ -82,13 +84,12 @@ class RagSystem:
                     base_url=self.openai_api_base if self.openai_api_base else None,
                 )
                 response = await openai_client.embeddings.create(
-                    input=text, model=model_name
+                    input=text, model=model_name,
                 )
                 return response.data[0].embedding
-            else:
-                raise ValueError(f"Unsupported embedding model: {self.embedding_model}")
+            raise ValueError(f"Unsupported embedding model: {self.embedding_model}")
 
-    async def add_task(self, task: Dict[str, Any]) -> None:
+    async def add_task(self, task: dict[str, Any]) -> None:
         """Add or update a task in the RAG system."""
         task_id = task.get("gid", "UNKNOWN_GID")
 
@@ -187,8 +188,8 @@ class RagSystem:
                 log("error", "Error deleting task from RAG", {"error": str(e)})
 
     async def search(
-        self, query: str, filters: Optional[Dict[str, Any]] = None, limit: int = 10
-    ) -> List[Dict[str, Any]]:
+        self, query: str, filters: dict[str, Any] | None = None, limit: int = 10,
+    ) -> list[dict[str, Any]]:
         """Search for tasks matching the query and filters."""
         with span("Searching RAG", query=query, filters=filters, limit=limit):
             # Convert filters to ChromaDB format if provided
@@ -212,7 +213,7 @@ class RagSystem:
 
             # Search collection
             results = self.collection.query(
-                query_embeddings=[query_embedding], n_results=limit, where=chroma_filter
+                query_embeddings=[query_embedding], n_results=limit, where=chroma_filter,
             )
 
             # Format results
@@ -235,7 +236,7 @@ class RagSystem:
                             "relevance": (
                                 1.0 - distance if distance is not None else None
                             ),
-                        }
+                        },
                     )
 
             return formatted_results

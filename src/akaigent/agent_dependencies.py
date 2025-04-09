@@ -1,5 +1,6 @@
-from httpx import AsyncClient
 from dataclasses import dataclass
+
+from httpx import AsyncClient
 
 from akaigent.agent_tools.asana.client import AsanaClient
 from akaigent.agent_tools.asana.rag import RagSystem

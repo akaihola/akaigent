@@ -1,10 +1,10 @@
 import asyncio
 import os
 import sys
-import typer
-from typing import Any, Dict
+import traceback
 
 import logfire
+import typer
 from dotenv import load_dotenv
 from logfire import ConsoleOptions
 
@@ -16,7 +16,7 @@ load_dotenv()
 app = typer.Typer()
 
 logfire.configure(
-    send_to_logfire="if-token-present", console=ConsoleOptions(min_log_level="info")
+    send_to_logfire="if-token-present", console=ConsoleOptions(min_log_level="info"),
 )
 
 
@@ -53,14 +53,14 @@ async def initialize_dependencies() -> Deps:
         openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
         if not openai_api_key or not openai_api_base:
             raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
             )
     else:
         openai_api_key = os.getenv("OPENAI_API_KEY")
         openai_api_base = None
         if not openai_api_key:
             raise ValueError(
-                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false"
+                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
             )
 
     rag_system = RagSystem(
@@ -82,8 +82,7 @@ async def initialize_dependencies() -> Deps:
 
 @app.command()
 def rag_info():
-    """
-    Display information about the RAG system.
+    """Display information about the RAG system.
     """
     deps = asyncio.run(initialize_dependencies())
     rag_system = deps.rag_system
@@ -116,11 +115,11 @@ def rag_info():
 
 @app.command()
 def reindex_asana():
+    """Empty the RAG, fetch all incomplete Asana tasks, and index them.
     """
-    Empty the RAG, fetch all incomplete Asana tasks, and index them.
-    """
-    import os
     import asyncio
+    import os
+
     from akaigent.agent_tools.asana.client import AsanaClient
 
     async def reindex_asana_main():
@@ -135,14 +134,14 @@ def reindex_asana():
             openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
             if not openai_api_key or not openai_api_base:
                 raise ValueError(
-                    "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+                    "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
                 )
         else:
             openai_api_key = os.getenv("OPENAI_API_KEY")
             openai_api_base = None
             if not openai_api_key:
                 raise ValueError(
-                    "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false"
+                    "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
                 )
 
         rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
@@ -182,7 +181,7 @@ def reindex_asana():
                 user_gid = user.get("gid")
                 user_name = user.get("name", "")
                 print(
-                    f"  Fetching incomplete tasks for user '{user_name}' ({user_gid})..."
+                    f"  Fetching incomplete tasks for user '{user_name}' ({user_gid})...",
                 )
                 try:
                     user_tasks = await asana_client.get_tasks(
@@ -214,8 +213,7 @@ def reindex_asana():
 
 @app.command()
 def inspect_chromadb_cmd():
-    """
-    Inspect contents of the ChromaDB 'asana_tasks' collection.
+    """Inspect contents of the ChromaDB 'asana_tasks' collection.
 
     Connects to the local ChromaDB instance at './asana_rag_db', fetches all entries,
     and prints metadata, truncated document content, and embedding info for each task.
@@ -229,12 +227,11 @@ def inspect_chromadb_cmd():
 def prompt(
     query: list[str] = typer.Argument(..., help="Your prompt words"),
     new: bool = typer.Option(
-        False, "--new", "-n", help="Start a new prompt without history"
+        False, "--new", "-n", help="Start a new prompt without history",
     ),
     model: str = typer.Option(None, "--model", help="Language model to use"),
 ):
-    """
-    Run the agent with the given query.
+    """Run the agent with the given query.
     """
     from akaigent.agent import handle_query
 
@@ -244,8 +241,7 @@ def prompt(
 
 @app.callback()
 def main(query: str = typer.Option(None)):
-    """
-    Akaigent - Asana Task Assistant Agent
+    """Akaigent - Asana Task Assistant Agent
     """
     if query:
         # If a query is provided as a command-line argument, run the agent with it
@@ -259,13 +255,10 @@ def entrypoint():
     app()
 
 
-import sys
-import traceback
-
 if __name__ == "__main__":
     try:
         entrypoint()
-    except Exception as e:
+    except Exception:
         print("=== Uncaught Exception ===")
         traceback.print_exc()
         print("==========================")

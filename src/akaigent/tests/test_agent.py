@@ -1,18 +1,16 @@
-"""
-Unit tests for the agent.py module.
+"""Unit tests for the agent.py module.
 
 These tests verify the core functionality of the agent system, including
 dependency initialization, agent creation, and message handling.
 """
 
 import os
-import pytest
-from unittest.mock import patch, MagicMock, AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from akaigent.agent import initialize_dependencies, DEFAULT_MODEL
+import pytest
+
+from akaigent.agent import initialize_dependencies
 from akaigent.agent_dependencies import Deps
-from akaigent.agent_tools.asana.client import AsanaClient
-from akaigent.agent_tools.asana.rag import RagSystem
 
 
 @pytest.mark.asyncio
@@ -20,10 +18,9 @@ from akaigent.agent_tools.asana.rag import RagSystem
 @patch("akaigent.agent.AsanaClient")
 @patch("akaigent.agent.RagSystem")
 async def test_initialize_dependencies(
-    mock_rag_system_class, mock_asana_client_class, mock_async_client_class
+    mock_rag_system_class, mock_asana_client_class, mock_async_client_class,
 ):
-    """
-    Test that initialize_dependencies correctly sets up all required dependencies.
+    """Test that initialize_dependencies correctly sets up all required dependencies.
 
     This test verifies:
     1. Environment variables are correctly accessed
@@ -61,7 +58,7 @@ async def test_initialize_dependencies(
 
         # Verify AsanaClient was initialized with correct token
         mock_asana_client_class.assert_called_once_with(
-            personal_access_token="test-asana-token"
+            personal_access_token="test-asana-token",
         )
 
         # Verify RagSystem was initialized with correct parameters
@@ -84,8 +81,7 @@ async def test_initialize_dependencies(
 
 @pytest.mark.asyncio
 async def test_initialize_dependencies_missing_token():
-    """
-    Test that initialize_dependencies raises ValueError when ASANA_TOKEN is missing.
+    """Test that initialize_dependencies raises ValueError when ASANA_TOKEN is missing.
     """
     # Mock environment with missing ASANA_TOKEN
     with (
@@ -100,10 +96,9 @@ async def test_initialize_dependencies_missing_token():
 @patch("akaigent.agent.AsanaClient")
 @patch("akaigent.agent.RagSystem")
 async def test_initialize_dependencies_default_values(
-    mock_rag_system_class, mock_asana_client_class, mock_async_client_class
+    mock_rag_system_class, mock_asana_client_class, mock_async_client_class,
 ):
-    """
-    Test that initialize_dependencies uses default values when optional env vars are missing.
+    """Test that initialize_dependencies uses default values when optional env vars are missing.
     """
     # Setup mocks
     mock_client = MagicMock()

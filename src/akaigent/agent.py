@@ -5,17 +5,17 @@ import json
 import os
 import sys
 
+import openai
 from dotenv import load_dotenv
 from httpx import AsyncClient
 from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_core import to_jsonable_python
 
 from akaigent.agent_dependencies import Deps
 from akaigent.agent_prompts import SYSTEM_PROMPT
-import openai
 from akaigent.agent_tools.asana.client import AsanaClient
 from akaigent.agent_tools.asana.functions import (
     create_asana_task,
@@ -33,7 +33,6 @@ load_dotenv()
 HISTORY_FILE = ".akaigent_history.json"
 
 
-#
 async def initialize_dependencies():
     """Initialize all dependencies required by the agent."""
     # Get environment variables
@@ -57,7 +56,7 @@ async def initialize_dependencies():
         openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
         if not openai_api_key or not openai_api_base:
             raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
             )
         # Set OpenAI SDK globals for OpenRouter
         openai.api_key = openai_api_key
@@ -67,7 +66,7 @@ async def initialize_dependencies():
         openai_api_base = None
         if not openai_api_key:
             raise ValueError(
-                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false"
+                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
             )
         # Set OpenAI SDK globals for OpenAI
         openai.api_key = openai_api_key
@@ -95,7 +94,7 @@ DEFAULT_MODEL = "google-gla:gemini-2.5-pro-exp-03-25"
 
 
 async def async_main(
-    query: str, new_prompt: bool = False, model_name: str | None = None
+    query: str, new_prompt: bool = False, model_name: str | None = None,
 ):
     """Run the agent with the given query and options."""
     # logfire.configure moved to cli.py to enable debug logs during CLI commands
@@ -118,27 +117,27 @@ async def async_main(
     messages_for_run = None  # Initialize as None
     if not new_prompt:
         try:
-            with open(HISTORY_FILE, "r") as f:
+            with open(HISTORY_FILE) as f:
                 history_data = json.load(f)
                 # Deserialize JSON data into pydantic-ai message objects
                 try:
                     messages_for_run = ModelMessagesTypeAdapter.validate_python(
-                        history_data
+                        history_data,
                     )
                     print(f"Loaded {len(history_data)} messages from previous session.")
                 except Exception as e:  # Catch potential validation errors
                     print(
-                        f"Warning: Could not validate history data from {HISTORY_FILE}: {e}. Starting new session."
+                        f"Warning: Could not validate history data from {HISTORY_FILE}: {e}. Starting new session.",
                     )
         except FileNotFoundError:
             print("No previous history found. Starting new session.")
         except json.JSONDecodeError:
             print(
-                f"Warning: Could not decode history file {HISTORY_FILE}. Starting new session."
+                f"Warning: Could not decode history file {HISTORY_FILE}. Starting new session.",
             )
         except Exception as e:  # Catch other potential file reading errors
             print(
-                f"Warning: Error reading history file {HISTORY_FILE}: {e}. Starting new session."
+                f"Warning: Error reading history file {HISTORY_FILE}: {e}. Starting new session.",
             )
     else:
         print("Starting new conversation (-n flag detected).")
@@ -153,7 +152,7 @@ async def async_main(
         openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
         if not openai_api_key or not openai_api_base:
             raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true"
+                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
             )
         provider = OpenAIProvider(
             api_key=openai_api_key,
@@ -188,7 +187,7 @@ async def async_main(
         # Pass deserialized messages using the message_history parameter
         try:
             result = await asana_rag_agent.run(
-                query, deps=deps, message_history=messages_for_run
+                query, deps=deps, message_history=messages_for_run,
             )
             print("\nAgent response:")
             print(result.data)
@@ -210,7 +209,7 @@ async def async_main(
                 json.dump(history_to_save, f, indent=2)  # Save the serializable history
         except AttributeError:
             print(
-                "Warning: Could not find history attribute on agent or result to save."
+                "Warning: Could not find history attribute on agent or result to save.",
             )
         except Exception as e:  # Catch potential serialization or file writing errors
             print(f"Warning: Could not save history to {HISTORY_FILE}: {e}")

@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 import asyncio
-
-from logfire import span
-from typing import List, Dict, Any, Optional
+from typing import Any
 
 import asana
+from logfire import span
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 
@@ -17,19 +16,20 @@ class AsanaClient:
 
         Args:
             personal_access_token: Asana personal access token
+
         """
         configuration = asana.Configuration()
         configuration.access_token = personal_access_token
         self.client = asana.ApiClient(configuration=configuration)
         # Opt into new Asana API versions
         self.client.headers = {
-            "Asana-Enable": "new_user_task_lists,new_project_templates"
+            "Asana-Enable": "new_user_task_lists,new_project_templates",
         }
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def get_workspaces(self) -> List[Dict[str, Any]]:
+    async def get_workspaces(self) -> list[dict[str, Any]]:
         """Get all workspaces the user has access to."""
         with span("Getting Asana workspaces"):
             # Run in a thread to avoid blocking
@@ -40,14 +40,14 @@ class AsanaClient:
                 "opt_fields": "name,offset,path,uri",
             }
             workspaces = await loop.run_in_executor(
-                None, workspaces_api_instance.get_workspaces, opts
+                None, workspaces_api_instance.get_workspaces, opts,
             )
             return list(workspaces)
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def get_projects(self, workspace_gid: str) -> List[Dict[str, Any]]:
+    async def get_projects(self, workspace_gid: str) -> list[dict[str, Any]]:
         """Get all projects in a workspace."""
         with span("Getting Asana projects", workspace_gid=workspace_gid):
             loop = asyncio.get_event_loop()
@@ -59,14 +59,14 @@ class AsanaClient:
                 "opt_fields": "name,path,permalink_url,uri",
             }
             projects = await loop.run_in_executor(
-                None, projects_api_instance.get_projects, opts
+                None, projects_api_instance.get_projects, opts,
             )
             return list(projects)
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def get_users(self, workspace_gid: str) -> List[Dict[str, Any]]:
+    async def get_users(self, workspace_gid: str) -> list[dict[str, Any]]:
         """Get all users (assignees) in a workspace.
 
         :param workspace_gid: Workspace GID
@@ -84,9 +84,9 @@ class AsanaClient:
             return list(users)
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def get_sections(self, project_gid: str) -> List[Dict[str, Any]]:
+    async def get_sections(self, project_gid: str) -> list[dict[str, Any]]:
         """Get all sections in a project."""
         with span("Getting Asana project sections", project_gid=project_gid):
             loop = asyncio.get_event_loop()
@@ -101,17 +101,17 @@ class AsanaClient:
             return list(sections)
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
     async def get_tasks(
         self,
-        workspace_gid: Optional[str] = None,
-        project_gid: Optional[str] = None,
-        section_gid: Optional[str] = None,
-        completed_since: Optional[str] = None,
-        modified_since: Optional[str] = None,
-        assignee: Optional[str] = None,
-    ) -> List[Dict[str, Any]]:
+        workspace_gid: str | None = None,
+        project_gid: str | None = None,
+        section_gid: str | None = None,
+        completed_since: str | None = None,
+        modified_since: str | None = None,
+        assignee: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Get tasks from Asana based on provided filters.
 
         :param workspace_gid: Workspace GID to filter tasks
@@ -143,14 +143,14 @@ class AsanaClient:
             tasks_api_instance = asana.TasksApi(self.client)
             try:
                 tasks = await loop.run_in_executor(
-                    None, tasks_api_instance.get_tasks, opts
+                    None, tasks_api_instance.get_tasks, opts,
                 )
                 return list(tasks)
             except Exception as e:
                 print(
-                    f"[AsanaClient.get_tasks] Error fetching tasks with parameters: {opts}"
+                    f"[AsanaClient.get_tasks] Error fetching tasks with parameters: {opts}",
                 )
-                print(f"[AsanaClient.get_tasks] Exception: {repr(e)}")
+                print(f"[AsanaClient.get_tasks] Exception: {e!r}")
                 # If it's an ApiException, print more details
                 if e.__class__.__name__ == "ApiException":
                     for attr in ["status", "reason", "body", "headers"]:
@@ -162,22 +162,22 @@ class AsanaClient:
                 if response is not None:
                     try:
                         content = getattr(response, "text", None) or getattr(
-                            response, "content", None
+                            response, "content", None,
                         )
                         if content:
                             print(
-                                f"[AsanaClient.get_tasks] Error response content: {content}"
+                                f"[AsanaClient.get_tasks] Error response content: {content}",
                             )
                     except Exception as resp_ex:
                         print(
-                            f"[AsanaClient.get_tasks] Could not read error response content: {resp_ex}"
+                            f"[AsanaClient.get_tasks] Could not read error response content: {resp_ex}",
                         )
                 raise
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def get_task(self, task_gid: str) -> Dict[str, Any]:
+    async def get_task(self, task_gid: str) -> dict[str, Any]:
         """Get a specific task by ID."""
         with span("Getting Asana task", task_gid=task_gid):
             loop = asyncio.get_event_loop()
@@ -187,35 +187,35 @@ class AsanaClient:
                 tasks_api_instance.get_task,
                 task_gid,
                 {
-                    "opt_fields": "gid,name,notes,completed,due_on,assignee,workspace,created_at,modified_at,projects"
+                    "opt_fields": "gid,name,notes,completed,due_on,assignee,workspace,created_at,modified_at,projects",
                 },
             )
             return task
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
     async def update_task(
-        self, task_gid: str, task_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, task_gid: str, task_data: dict[str, Any],
+    ) -> dict[str, Any]:
         """Update a task with new data."""
         with span("Updating Asana task", task_gid=task_gid, task_data=task_data):
             loop = asyncio.get_event_loop()
             tasks_api_instance = asana.TasksApi(self.client)
             updated_task = await loop.run_in_executor(
-                None, tasks_api_instance.update_task, task_gid, task_data
+                None, tasks_api_instance.update_task, task_gid, task_data,
             )
             return updated_task
 
     @retry(
-        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10)
+        stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=10),
     )
-    async def create_task(self, task_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def create_task(self, task_data: dict[str, Any]) -> dict[str, Any]:
         """Create a new task."""
         with span("Creating Asana task", task_data=task_data):
             loop = asyncio.get_event_loop()
             tasks_api_instance = asana.TasksApi(self.client)
             task = await loop.run_in_executor(
-                None, tasks_api_instance.create_task, task_data
+                None, tasks_api_instance.create_task, task_data,
             )
             return task

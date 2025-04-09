@@ -1,9 +1,9 @@
-import pytest
-from unittest.mock import MagicMock, patch
-from akaigent.agent_tools.asana.client import AsanaClient
+import asyncio as aio
+from unittest.mock import AsyncMock, MagicMock, patch
 
-import asyncio
-from unittest.mock import AsyncMock
+import pytest
+
+from akaigent.agent_tools.asana.client import AsanaClient
 
 
 @pytest.fixture
@@ -57,11 +57,8 @@ async def test_get_tasks_unassigned(mock_get_tasks, mock_client):
 @patch("asyncio.get_event_loop")
 @pytest.mark.asyncio
 async def test_get_users_returns_expected_users(
-    mock_get_event_loop, mock_users_api_cls
+    mock_get_event_loop, mock_users_api_cls,
 ):
-    from akaigent.agent_tools.asana.client import AsanaClient
-    import asyncio as aio
-
     fake_users = [
         {"gid": "1", "name": "Alice", "email": "alice@example.com"},
         {"gid": "2", "name": "Bob", "email": "bob@example.com"},

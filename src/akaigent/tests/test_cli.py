@@ -1,5 +1,5 @@
-import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
+
 from typer.testing import CliRunner
 
 from akaigent.cli import app
@@ -16,7 +16,6 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
     os.environ["OPENAI_API_KEY"] = "dummy"
 
     # Setup mocks
-    from unittest.mock import AsyncMock
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
@@ -34,13 +33,13 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
         return_value=[
             {"gid": "ws1", "name": "Workspace 1"},
             {"gid": "ws2", "name": "Workspace 2"},
-        ]
+        ],
     )
     mock_asana.get_tasks = AsyncMock(
         side_effect=[
             [{"gid": "t1", "name": "Task 1"}, {"gid": "t2", "name": "Task 2"}],
             [{"gid": "t3", "name": "Task 3"}],
-        ]
+        ],
     )
 
     # Run CLI command
@@ -65,7 +64,6 @@ def test_reindex_asana_normal(mock_rag_cls, mock_asana_cls):
 @patch("akaigent.agent_tools.asana.client.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
-    from unittest.mock import AsyncMock
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
@@ -96,7 +94,6 @@ def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
 @patch("akaigent.agent_tools.asana.client.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
-    from unittest.mock import AsyncMock
 
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
@@ -110,7 +107,7 @@ def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
     from unittest.mock import AsyncMock
 
     mock_asana.get_workspaces = AsyncMock(
-        return_value=[{"gid": "ws1", "name": "Workspace 1"}]
+        return_value=[{"gid": "ws1", "name": "Workspace 1"}],
     )
     mock_asana.get_tasks = AsyncMock(return_value=[{"gid": "t1", "name": "Task 1"}])
 

@@ -12,7 +12,7 @@ def inspect_chromadb() -> None:
     :return: None
     """
     client = chromadb.PersistentClient(
-        path="./asana_rag_db", settings=Settings(anonymized_telemetry=False)
+        path="./asana_rag_db", settings=Settings(anonymized_telemetry=False),
     )
     collection = client.get_collection("asana_tasks")
 
