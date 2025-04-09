@@ -103,16 +103,13 @@ def test_reindex_asana_no_workspaces(mock_rag_cls, mock_asana_cls):
     os.environ["OPENROUTER_API_BASE_URL"] = ""
 
 
-@pytest.mark.skip(
-    reason="CLI async error handling test - skipping until CLI improved to print errors properly",
-)
-@patch("akaigent.agent_tools.asana.client.AsanaClient")
+@patch("akaigent.cli.AsanaClient")
 @patch("akaigent.cli.RagSystem")
 def test_reindex_asana_add_task_error(mock_rag_cls, mock_asana_cls):
     mock_rag = AsyncMock()
     mock_asana = MagicMock()
 
-    mock_asana.get_users = AsyncMock(return_value=[])
+    mock_asana.get_users = AsyncMock(return_value=[{"gid": "u1", "name": "User 1"}])
 
     mock_rag_cls.return_value = mock_rag
     mock_asana_cls.return_value = mock_asana
