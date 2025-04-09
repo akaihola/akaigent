@@ -38,6 +38,7 @@ Move an item from "In Progress" to the top of "Completed" when done.
   - [x] Add unit tests for OpenRouter configuration logic
   - [x] Verify correct API key and base URL selection
   - [x] Handle edge and failure cases
+  - [x] Archived implementation plan to ARCHIVED_PLANS.md (2025-04-09)
 
 - [ ] Add detailed logging for Asana task fetching and RetryError diagnostics
   - [ ] Log request parameters before API calls

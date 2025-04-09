@@ -1,3 +1,14 @@
+# Archived Plans
+
+---
+
+## Plan: Deduplicate OpenRouter/OpenAI Environment Variable Handling
+
+**Completed:** 2025-04-08
+**Original filename:** PLAN_OPENROUTER_SUPPORT.md
+
+---
+
 # Refactoring Plan: Deduplicate OpenRouter/OpenAI Environment Variable Handling
 
 ## Background
@@ -75,8 +86,6 @@ def get_llm_provider_config() -> BaseProviderConfig:
 ---
 
 ### Usage
-
-- Replace duplicated env var logic in `cli.py` and `agent.py` with:
 
 ```python
 from akaigent.utils.env import get_llm_provider_config
