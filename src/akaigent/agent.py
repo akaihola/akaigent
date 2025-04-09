@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+import traceback
 
 import openai
 from dotenv import load_dotenv
@@ -27,6 +28,7 @@ from akaigent.agent_tools.asana.functions import (
     update_asana_task,
 )
 from akaigent.agent_tools.asana.rag import RagSystem
+from akaigent.utils.env import get_llm_provider_config
 
 load_dotenv()
 
@@ -50,27 +52,13 @@ async def initialize_dependencies():
     rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
     embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
 
-    use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
-    if use_openrouter:
-        openai_api_key = os.getenv("OPENROUTER_API_KEY")
-        openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
-        if not openai_api_key or not openai_api_base:
-            raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
-            )
-        # Set OpenAI SDK globals for OpenRouter
-        openai.api_key = openai_api_key
-        openai.base_url = openai_api_base
-    else:
-        openai_api_key = os.getenv("OPENAI_API_KEY")
-        openai_api_base = None
-        if not openai_api_key:
-            raise ValueError(
-                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
-            )
-        # Set OpenAI SDK globals for OpenAI
-        openai.api_key = openai_api_key
-        openai.base_url = None
+    config = get_llm_provider_config()
+    openai_api_key = config.api_key
+    openai_api_base = config.api_base
+
+    # Set OpenAI SDK globals
+    openai.api_key = openai_api_key
+    openai.base_url = openai_api_base
 
     rag_system = RagSystem(
         storage_path=rag_storage_path,
@@ -148,14 +136,11 @@ async def async_main(
             os.remove(HISTORY_FILE)
 
     # Create the agent with the determined model
-    use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
-    if use_openrouter:
-        openai_api_key = os.getenv("OPENROUTER_API_KEY")
-        openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
-        if not openai_api_key or not openai_api_base:
-            raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
-            )
+    config = get_llm_provider_config()
+    openai_api_key = config.api_key
+    openai_api_base = config.api_base
+
+    if config.provider_name == "openrouter":
         provider = OpenAIProvider(
             api_key=openai_api_key,
             base_url=openai_api_base,
@@ -196,8 +181,6 @@ async def async_main(
             print("\nAgent response:")
             print(result.data)
         except Exception:
-            import traceback
-
             print("=== Exception inside agent.run() ===")
             traceback.print_exc()
             print("===================================")

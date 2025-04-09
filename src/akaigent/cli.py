@@ -8,8 +8,12 @@ import typer
 from dotenv import load_dotenv
 from logfire import ConsoleOptions
 
+from akaigent.agent import handle_query
 from akaigent.agent_dependencies import Deps
+from akaigent.agent_tools.asana.client import AsanaClient
 from akaigent.agent_tools.asana.rag import RagSystem
+from akaigent.tools.inspect_chromadb import inspect_chromadb
+from akaigent.utils.env import get_llm_provider_config
 
 load_dotenv()
 
@@ -48,21 +52,9 @@ async def initialize_dependencies() -> Deps:
     rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
     embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
 
-    use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
-    if use_openrouter:
-        openai_api_key = os.getenv("OPENROUTER_API_KEY")
-        openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
-        if not openai_api_key or not openai_api_base:
-            raise ValueError(
-                "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
-            )
-    else:
-        openai_api_key = os.getenv("OPENAI_API_KEY")
-        openai_api_base = None
-        if not openai_api_key:
-            raise ValueError(
-                "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
-            )
+    config = get_llm_provider_config()
+    openai_api_key = config.api_key
+    openai_api_base = config.api_base
 
     rag_system = RagSystem(
         storage_path=rag_storage_path,
@@ -116,10 +108,6 @@ def rag_info():
 @app.command()
 def reindex_asana():
     """Empty the RAG, fetch all incomplete Asana tasks, and index them."""
-    import asyncio
-    import os
-
-    from akaigent.agent_tools.asana.client import AsanaClient
 
     async def reindex_asana_main():
         # Load environment variables
@@ -127,21 +115,9 @@ def reindex_asana():
         if not asana_token:
             raise ValueError("ASANA_TOKEN environment variable is required")
 
-        use_openrouter = os.getenv("USE_OPENROUTER", "false").lower() == "true"
-        if use_openrouter:
-            openai_api_key = os.getenv("OPENROUTER_API_KEY")
-            openai_api_base = os.getenv("OPENROUTER_API_BASE_URL")
-            if not openai_api_key or not openai_api_base:
-                raise ValueError(
-                    "Both OPENROUTER_API_KEY and OPENROUTER_API_BASE_URL must be set when USE_OPENROUTER=true",
-                )
-        else:
-            openai_api_key = os.getenv("OPENAI_API_KEY")
-            openai_api_base = None
-            if not openai_api_key:
-                raise ValueError(
-                    "OPENAI_API_KEY environment variable is required when USE_OPENROUTER is false",
-                )
+        config = get_llm_provider_config()
+        openai_api_key = config.api_key
+        openai_api_base = config.api_base
 
         rag_storage_path = os.getenv("RAG_STORAGE_PATH", "./asana_rag_db")
         embedding_model = os.getenv("EMBEDDING_MODEL", "openai:text-embedding-ada-002")
@@ -217,8 +193,6 @@ def inspect_chromadb_cmd():
     Connects to the local ChromaDB instance at './asana_rag_db', fetches all entries,
     and prints metadata, truncated document content, and embedding info for each task.
     """
-    from akaigent.tools.inspect_chromadb import inspect_chromadb
-
     inspect_chromadb()
 
 
@@ -234,8 +208,6 @@ def prompt(
     model: str = typer.Option(None, "--model", help="Language model to use"),
 ):
     """Run the agent with the given query."""
-    from akaigent.agent import handle_query
-
     prompt_text = " ".join(query)
     handle_query(prompt_text, new_prompt=new, model_name=model)
 
@@ -246,8 +218,6 @@ def main(query: str = typer.Option(None)):
     if query:
         # If a query is provided as a command-line argument, run the agent with it
         os.environ["QUERY"] = query  # Set the query as an environment variable
-        from akaigent.agent import handle_query
-
         handle_query()
 
 

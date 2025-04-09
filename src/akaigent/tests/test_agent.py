@@ -47,7 +47,10 @@ async def test_initialize_dependencies(
         os.environ,
         {
             "ASANA_TOKEN": "test-asana-token",
+            "USE_OPENROUTER": "false",
             "OPENAI_API_KEY": "test-openai-key",
+            "OPENROUTER_API_KEY": "",
+            "OPENROUTER_API_BASE_URL": "",
             "RAG_STORAGE_PATH": "./test_rag_path",
             "EMBEDDING_MODEL": "test-embedding-model",
         },

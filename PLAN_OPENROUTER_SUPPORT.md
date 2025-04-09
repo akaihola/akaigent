@@ -1,70 +1,126 @@
-# Plan: Add OpenRouter Model Support (Dependencies + Config)
+# Refactoring Plan: Deduplicate OpenRouter/OpenAI Environment Variable Handling
 
-## 1. Dependencies
+## Background
 
-- The project **already includes** `openai>=1.0.0` and `httpx`, which are sufficient for OpenRouter API compatibility.
-- **No new packages are strictly required.**
-- Optionally, ensure `openai` is kept up-to-date (already `>=1.0.0` is fine).
+Currently, both `src/akaigent/cli.py` and `src/akaigent/agent.py` contain **duplicated logic** to:
 
-## 2. Environment Variables
+- Detect if OpenRouter or OpenAI should be used
+- Validate required environment variables
+- Extract API keys and base URLs
 
-Add support for these new environment variables:
+This duplication complicates maintenance and extension.
 
-| Variable Name             | Purpose                                               | Default / Notes                                  |
-|---------------------------|--------------------------------------------------------|-------------------------------------------------|
-| `OPENROUTER_API_KEY`      | API key for OpenRouter                                | Optional, used if targeting OpenRouter          |
-| `OPENROUTER_API_BASE_URL` | Base URL for OpenRouter API (e.g., `https://openrouter.ai/api/v1`) | Optional, used if targeting OpenRouter          |
-| `USE_OPENROUTER`          | Boolean flag (`true`/`false`) to switch between OpenAI and OpenRouter | Defaults to `false` (use OpenAI)                |
+---
 
-Update `.env.example` accordingly.
+## Goals
 
-## 3. Configuration Logic
+- **Eliminate duplication** by centralizing environment variable parsing
+- **Simplify** CLI and agent initialization code
+- **Make it easy to add future providers** (e.g., Anthropic, Gemini)
+- **Ensure robust validation** with clear error messages
+- **Maintain existing behavior** for OpenRouter and OpenAI
 
-In the agent initialization (likely in `agent_dependencies.py` or similar):
+---
 
-- **If `USE_OPENROUTER=true`:**
-  - Use `OPENROUTER_API_KEY` as the API key.
-  - Set the OpenAI client `api_base` to `OPENROUTER_API_BASE_URL`.
-- **Else:**
-  - Use `OPENAI_API_KEY` and default OpenAI base URL.
+## Design
 
-This allows **switching between OpenAI and OpenRouter** without code changes, just by environment variables.
+### New Module
 
-## 4. Update Documentation
+- Create: `src/akaigent/utils/env.py`
+- Purpose: Centralize LLM provider environment variable parsing
 
-- Update `README.md`:
-  - Explain OpenRouter support.
-  - List new environment variables.
-  - Provide example `.env` snippet.
-- Update `.env.example` with placeholders for new variables.
+### Pydantic Models
 
-## 5. Update `TASK.md`
+```python
+from pydantic import BaseModel
+from typing import Optional, Literal
 
-Add this task under **In Progress**:
+class BaseProviderConfig(BaseModel):
+    provider_name: str
+    api_key: str
+    api_base: Optional[str] = None
 
+class OpenAIConfig(BaseProviderConfig):
+    provider_name: Literal["openai"]
+
+class OpenRouterConfig(BaseProviderConfig):
+    provider_name: Literal["openrouter"]
+    api_base: str  # required
 ```
-- [ ] Add support for OpenRouter models
-  - [ ] Add environment variables OPENROUTER_API_KEY, OPENROUTER_API_BASE_URL, USE_OPENROUTER
-  - [ ] Update agent initialization to switch between OpenAI and OpenRouter
-  - [ ] Update documentation and .env.example
+
+---
+
+### Main Function
+
+```python
+def get_llm_provider_config() -> BaseProviderConfig:
+    """
+    Detects which LLM provider to use based on environment variables,
+    validates required variables, and returns a config object.
+
+    :raises ValueError: if required environment variables are missing
+    :return: Provider config
+    """
 ```
 
-## 6. Testing
+- Checks `USE_OPENROUTER`
+- If true:
+  - Requires `OPENROUTER_API_KEY` and `OPENROUTER_API_BASE_URL`
+  - Returns `OpenRouterConfig`
+- Else:
+  - Requires `OPENAI_API_KEY`
+  - Returns `OpenAIConfig`
+- Designed to be **easily extended** for other providers
 
-- Add unit tests to verify:
-  - Correct API key and base URL are used based on `USE_OPENROUTER`.
-  - Edge cases: missing keys, invalid URLs.
-  - Failure cases: invalid API key, network errors.
+---
 
-## 7. Mermaid Diagram
+### Usage
+
+- Replace duplicated env var logic in `cli.py` and `agent.py` with:
+
+```python
+from akaigent.utils.env import get_llm_provider_config
+
+config = get_llm_provider_config()
+api_key = config.api_key
+api_base = config.api_base
+provider = config.provider_name
+```
+
+---
+
+## Testing
+
+- Add unit tests in `tests/utils/test_env.py`
+- Cover cases:
+  - OpenRouter enabled, all vars set
+  - OpenRouter enabled, missing vars
+  - OpenRouter disabled, OpenAI key set
+  - OpenRouter disabled, missing OpenAI key
+- Future: extend tests for new providers
+
+---
+
+## Mermaid Diagram
 
 ```mermaid
 flowchart TD
     A[Start] --> B{USE_OPENROUTER=true?}
-    B -- Yes --> C[Set API key = OPENROUTER_API_KEY]
-    C --> D[Set API base = OPENROUTER_API_BASE_URL]
-    D --> E[Initialize OpenAI client]
-    B -- No --> F[Set API key = OPENAI_API_KEY]
-    F --> G[Use default OpenAI API base]
-    G --> E
-    E --> H[Use LLM / Embeddings]
+    B -- Yes --> C[Check OPENROUTER_API_KEY & OPENROUTER_API_BASE_URL]
+    C -- Both set --> D[Return OpenRouterConfig]
+    C -- Missing --> E[Raise error]
+    B -- No --> F[Check OPENAI_API_KEY]
+    F -- Set --> G[Return OpenAIConfig]
+    F -- Missing --> H[Raise error]
+```
+
+---
+
+## Next Steps
+
+- Implement `src/akaigent/utils/env.py`
+- Refactor `cli.py` and `agent.py` to use the helper
+- Add unit tests
+- Verify existing tests pass
+- Update documentation if needed
+- Mark task as complete in `TASK.md`

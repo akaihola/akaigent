@@ -24,6 +24,13 @@ Move an item from "In Progress" to the top of "Completed" when done.
 
 ## In Progress
 
+- [ ] Refactor duplicated environment variable handling for OpenRouter and OpenAI
+  - [ ] Identify duplicated code in cli.py and agent.py
+  - [ ] Extract common logic into shared helpers
+  - [ ] Update cli.py and agent.py to use helpers
+  - [ ] Add unit tests for helpers
+  - [ ] Verify existing tests pass
+
 - [x] Add support for OpenRouter models (2025-04-08)
   - [x] Add environment variables OPENROUTER_API_KEY, OPENROUTER_API_BASE_URL, USE_OPENROUTER
   - [x] Update agent initialization to switch between OpenAI and OpenRouter
