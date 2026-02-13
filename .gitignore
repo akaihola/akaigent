@@ -1,0 +1,4 @@
+.env
+/asana_rag_db/
+/embedding_cache/
+/test_asana_rag_db/

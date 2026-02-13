@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import os
 from typing import Any
 
 import chromadb
+import numpy as np
 from chromadb import Settings
 from logfire import log, span
 from openai import AsyncOpenAI
@@ -18,6 +20,7 @@ class RagSystem:
         embedding_model: str = "openai:text-embedding-ada-002",
         openai_api_key: str | None = None,
         openai_api_base: str | None = None,
+        cache_path: str | None = None,
     ):
         """Initialize the RAG system.
 
@@ -30,6 +33,7 @@ class RagSystem:
         """
         self.storage_path = storage_path
         self.embedding_model = embedding_model
+        self.cache_path = cache_path or "./embedding_cache"
 
         # Always prefer OPENAI_API_KEY for OpenAI embeddings, regardless of USE_OPENROUTER
         if self.embedding_model.startswith("openai:"):
@@ -48,6 +52,7 @@ class RagSystem:
         with span("Initializing RAG system"):
             # Create directories if they don't exist
             os.makedirs(self.storage_path, exist_ok=True)
+            os.makedirs(self.cache_path, exist_ok=True)
 
             # Initialize ChromaDB
             self.client = chromadb.PersistentClient(
@@ -83,11 +88,36 @@ class RagSystem:
             )
 
     async def get_embedding(self, text: str) -> list[float]:
-        """Get embedding for text using the configured model."""
+        """Get embedding for text using the configured model, with disk cache."""
         with span("Generating embedding"):
+            norm_text = self._normalize_text(text)
+            key_hash = self._hash_text(norm_text)
+            cache_file = os.path.join(self.cache_path, f"{key_hash}.npy")
+
+            # Try to load from cache
+            if os.path.exists(cache_file):
+                try:
+                    embedding = np.load(cache_file).tolist()
+                    log(
+                        "debug",
+                        "Loaded embedding from cache",
+                        {"cache_file": cache_file},
+                    )
+                    return embedding
+                except Exception as e:
+                    log(
+                        "warning",
+                        "Failed to load cached embedding, regenerating",
+                        {"error": str(e)},
+                    )
+                    try:
+                        os.remove(cache_file)
+                    except Exception:
+                        pass
+
+            # Cache miss: generate embedding
             if self.embedding_model.startswith("openai:"):
                 model_name = self.embedding_model.split(":", 1)[1]
-                # Force OpenAI API base URL for OpenAI embedding models
                 openai_client = AsyncOpenAI(
                     api_key=self.openai_api_key,
                     base_url="https://api.openai.com/v1",
@@ -96,7 +126,19 @@ class RagSystem:
                     input=text,
                     model=model_name,
                 )
-                return response.data[0].embedding
+                embedding = response.data[0].embedding
+                # Save to cache
+                try:
+                    np.save(cache_file, np.array(embedding, dtype=np.float32))
+                    log("debug", "Saved embedding to cache", {"cache_file": cache_file})
+                except Exception as e:
+                    log(
+                        "warning",
+                        "Failed to save embedding to cache",
+                        {"error": str(e)},
+                    )
+                return embedding
+
             raise ValueError(f"Unsupported embedding model: {self.embedding_model}")
 
     async def add_task(self, task: dict[str, Any]) -> None:
@@ -255,3 +297,15 @@ class RagSystem:
                     )
 
             return formatted_results
+
+    def _normalize_text(self, text: str) -> str:
+        """Normalize text for consistent hashing."""
+        import re
+
+        text = text.strip().lower()
+        text = re.sub(r"\s+", " ", text)
+        return text
+
+    def _hash_text(self, text: str) -> str:
+        """Hash normalized text to create cache key."""
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()

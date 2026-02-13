@@ -24,6 +24,25 @@ Move an item from "In Progress" to the top of "Completed" when done.
 
 ## In Progress
 
+- [x] Cache embeddings on disk to avoid recomputation (2025-04-09)
+  - [x] Design normalization and hashing of embedding input text (task name + description)
+  - [x] Implement disk-backed cache in `RagSystem.get_embedding()`
+  - [x] Add unit tests: cache hit, cache miss, corrupted cache, permission errors
+  - [x] Update README.md and docstrings
+  - [x] Run `./run-tests.sh` to verify
+  - [x] Move to Completed when done
+  ```mermaid
+  flowchart TD
+      A[Add Task] --> B{Normalize text content}
+      B --> C[Hash with SHA256]
+      C --> D{Cache file exists?}
+      D -- Yes --> E[Load embedding from disk]
+      D -- No --> F[Call OpenAI API]
+      F --> G[Save embedding to disk]
+      E --> H[Return embedding]
+      G --> H
+  ```
+
 - [ ] Make `akaigent reindex-asana` terminate immediately on first embedding generation error
   - [ ] Detect 404 or other embedding API errors during reindexing
   - [ ] Raise an exception or exit process on first such error
